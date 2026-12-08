@@ -42,11 +42,15 @@
   function plain(s) { return String(s == null ? "" : s).replace(/[\uFDD0-\uFDD7]/g, ""); }
   /* 꺾쇠: brs = [[표시, 쪽(R/L), 첫 줄 앞 글자, 끝 줄 뒤 글자]] (data/kichul/brackets.js)
      시험지처럼 묶인 부분 옆에 꺾음선을 긋고 표시([A])를 선 가운데에 둔다. 따로 떠 있던 [A] 글자는 지운다. */
-  /* 대화 지문: 화자 표시(학생1:, 진행자 :, 부원 2: 등) 앞에서 줄을 바꾼다(시험지처럼). 화자 표시가 3번 이상일 때만 */
+  /* 대화 지문: 화자 표시(학생1:, 진행자 :, 시청 담당자:, Y동 대표: 등) 앞에서 줄을 바꾼다(시험지처럼). 화자 표시가 3번 이상일 때만
+     v177: 두 낱말 화자(시청 담당자)·영문 섞인 화자(Y동 대표)도 — 수능 사이트·과제 화면(account.js)과 같은 규칙 */
+  var SPK_W = "[가-힣A-Za-z0-9]{1,6}";
   function speakers(t) {
-    var re = /([.?!”’)…~][\uFDD0-\uFDD7]*)((?:\s+\[[A-E]\])?)\s+([\uFDD4-\uFDD7]*(?:[가-힣]{1,5}[\uFDD4-\uFDD7]*\s?[\uFDD4-\uFDD7]*\d{0,2})[\uFDD4-\uFDD7]*\s?:[\uFDD4-\uFDD7]*\s)/g;
-    if ((t.replace(/[\uFDD4-\uFDD7]/g, "").match(/(?:^|[\s])[가-힣]{1,5}\s?\d{0,2}\s?:\s/g) || []).length < 3) return t;
-    return t.replace(re, "$1$2\n$3");
+    t = String(t == null ? "" : t);
+    var M = "[\\uFDD0-\\uFDD7]*", lab = M + SPK_W + M + "(?: " + M + SPK_W + M + "){0,2}" + " ?[:：]" + M + "(?=\\s)";
+    var cnt = (t.replace(/[\uFDD0-\uFDD7]/g, "").match(new RegExp("(?:^|\\s)" + SPK_W + "(?: " + SPK_W + "){0,2} ?[:：](?=\\s)", "g")) || []).length;
+    if (cnt < 3) return t;
+    return t.replace(new RegExp("([.?!”’\"')…~」』][\\uFDD0-\\uFDD7]*)((?:\\s+\\[[A-E]\\])?)[ \\t]+(" + lab + ")", "g"), "$1$2\n$3");
   }
   function bankBr(text, brs) {
     text = speakers(String(text == null ? "" : text));
@@ -957,7 +961,7 @@
     HP.load().then(function () { return HP.exam(id) ? HP.loadText(id) : null; }).then(function () {
       var e = HP.exam(id); if (!e) return notFound();
       document.title = HP.name(e) + " · 국어의 모든 것";
-      var qs = decodeURIComponent((location.hash.split("?")[1] || "").replace("s=", "")), sel = e.g === 3 ? (qs === "언매" ? "언매" : "화작") : "";
+      var qm = /(?:^|&)s=([^&]*)/.exec(location.hash.split("?")[1] || ""), qs = qm ? decodeURIComponent(qm[1]) : "", sel = e.g === 3 ? (qs === "언매" ? "언매" : "화작") : "";   /* v177: ?asg=1 이 붙어도 */
       var html = '<main class="wrap"><div class="crumbs"><a href="#/">홈</a><i>›</i><a href="#/school/high">고등학교</a><i>›</i><a href="#/hp/' + e.g + '">고' + e.g + " 학력평가</a><i>›</i>" + e.y + "년 " + e.m + "월</div>" +
         '<h1 class="title">' + esc(HP.name(e)) + "</h1><p class=\"muted small\">" + esc(e.org) + " 주관 · 원본 문제지에서 글자로 옮김(그림·표는 원본 그림)" + (e.nf ? " · 새 체제(2028학년도 수능 배치)" : "") + "</p>";
       if (e.g === 3) html += '<nav class="area-tabs"><a href="#/hp/3/' + id + '?s=화작"' + (sel === "화작" ? ' class="on"' : "") + '>화법과 작문</a><a href="#/hp/3/' + id + '?s=언매"' + (sel === "언매" ? ' class="on"' : "") + ">언어와 매체</a></nav>";
@@ -2190,6 +2194,20 @@
      문항 열쇠: 학력평가 hak:<회차||영역||번호> · 기초학력 hak:basic:… (혼자 풀 때 쌓는 기록과 같은 열쇠),
                 평가원 기출 sn:<시험||영역||번호>(수능 화면과 같은 열쇠 — 응답이 함께 쌓인다), 활동지 hak:ws|<성취기준>|<단계>|<차례> */
   var ASG_MAX = 60;
+  /* v177: 선생님 화면 '과제 › 개념 학습에서 과제 만들기'에서 넘어온 주소(…?asg=1) — 화면이 다 그려지면 과제 단추를 한 번 눌러 과제 창을 띄운다(주소의 asg=1 은 지워 새로 고쳐도 다시 뜨지 않게) */
+  var asgAutoT = 0;
+  function asgAuto() {
+    clearTimeout(asgAutoT); var n = 0, hs = location.hash;
+    (function tick() {
+      if (location.hash !== hs) return;
+      var b = $app.querySelector("[data-asg]");
+      if (b && asgCan()) {
+        try { history.replaceState(null, "", location.pathname + location.search + hs.replace(/([?&])asg=1(&|$)/, function (m, a, c) { return c ? a : ""; })); } catch (e) {}
+        b.click(); return;
+      }
+      if (++n < 60) asgAutoT = setTimeout(tick, 250);
+    })();
+  }
   function asgCan() { return !!(window.KMA && typeof KMA.assign === "function") && (T() || !!(KMA.role && KMA.role())); }   /* 선생님 아이디면 '교사용 보기'를 꺼 두어도 보인다 */
   function asgPics(list) { return (list || []).map(function (c) { return { s: "/middle-korean/" + String(c.src).replace(/^\/?(middle-korean\/)?/, ""), w: c.W, h: c.H, c: [c.x0, c.y0, c.x1, c.y1] }; }); }
   function asgShort(ex) { return String(ex || "").replace("학년도 ", " ").replace("대학수학능력시험", "수능").replace("모의평가", "모평").replace(" 학력평가", " 학평"); }
@@ -2305,6 +2323,7 @@
     if (!user() && p[0] && ["login", "signup", "reset"].indexOf(p[0]) < 0) { try { sessionStorage.setItem("kme.next", location.hash); } catch (e) {} }
     /* 로그인 없음 (사이트 전체 로그인은 마지막 단계에서) */
     if (!dataReady) return h('<div class="loading">학습 자료를 펼치는 중…</div>');
+    if (/(?:^|&)asg=1(?:&|$)/.test(q)) asgAuto();
     switch (p[0]) {
       case "": case "login": case "signup": case "reset": return viewHome();
       case "school": return viewSchool(p[1]);
