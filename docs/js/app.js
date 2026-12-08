@@ -2190,7 +2190,7 @@
      문항 열쇠: 학력평가 hak:<회차||영역||번호> · 기초학력 hak:basic:… (혼자 풀 때 쌓는 기록과 같은 열쇠),
                 평가원 기출 sn:<시험||영역||번호>(수능 화면과 같은 열쇠 — 응답이 함께 쌓인다), 활동지 hak:ws|<성취기준>|<단계>|<차례> */
   var ASG_MAX = 60;
-  function asgCan() { return T() && !!(window.KMA && typeof KMA.assign === "function"); }
+  function asgCan() { return !!(window.KMA && typeof KMA.assign === "function") && (T() || !!(KMA.role && KMA.role())); }   /* 선생님 아이디면 '교사용 보기'를 꺼 두어도 보인다 */
   function asgPics(list) { return (list || []).map(function (c) { return { s: "/middle-korean/" + String(c.src).replace(/^\/?(middle-korean\/)?/, ""), w: c.W, h: c.H, c: [c.x0, c.y0, c.x1, c.y1] }; }); }
   function asgShort(ex) { return String(ex || "").replace("학년도 ", " ").replace("대학수학능력시험", "수능").replace("모의평가", "모평").replace(" 학력평가", " 학평"); }
   function asgTxt(s) { return String(s == null ? "" : s).replace(/ /g, " "); }
