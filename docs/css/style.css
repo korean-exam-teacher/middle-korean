@@ -432,6 +432,10 @@ footer.foot { border-top: 1px solid var(--rule); color: var(--ink-3); font-size:
 /* v164: 단계 제목은 첫 지문·문항과 같은 쪽에. 지문은 쪽을 넘겨 이어 싣고, 문항(발문+보기+선지)만 쪼개지 않는다 */
 .ps h2, .ps h3 { break-after: avoid; page-break-after: avoid; }
 .ppass { orphans: 2; widows: 2; }
+/* v165: 지문 안내문(큰 발문) — 문항과 다음 지문을 가른다 */
+.pinst { font-family: var(--sans); font-weight: 700; font-size: .95em; margin: 14px 0 4px; padding-top: 8px; border-top: 1px solid #bbb; break-after: avoid; page-break-after: avoid; }
+.ps h2 + .pkq > .pinst { border-top: 0; padding-top: 0; margin-top: 6px; }
+.pkq + .pkq.solo { border-top: 1px solid #bbb; padding-top: 8px; margin-top: 14px; }   /* 지문 없는 문항도 앞 문항과 선으로 가른다 */
 .ppass.pfigs { border: 0; padding: 0; }
 .ppass.pfigs > img { display: block; width: 56%; margin: 0 auto; }
 .pband { display: flex; gap: 7mm; align-items: flex-start; break-inside: avoid; page-break-inside: avoid; }
