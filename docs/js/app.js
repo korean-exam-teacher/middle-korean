@@ -501,7 +501,7 @@
   function tbHtml(code) {
     var out = [];
     (window.TEXTBOOKS || []).forEach(function (b) {
-      b.units.forEach(function (u) { if (u.std.indexOf(code) >= 0) out.push(esc(b.pub) + " 「" + esc(b.name) + "」(" + esc(b.author) + ") " + esc(u.u) + " " + esc(u.t) + " <span class=\"muted\">p." + u.p + "</span>"); });
+      b.units.forEach(function (u) { if (u.std.indexOf(code) >= 0) out.push(esc(b.pub) + " 「" + esc(b.name) + "」" + (b.author ? "(" + esc(b.author) + ") " : " ") + esc(u.u) + " " + esc(u.t) + (u.p ? " <span class=\"muted\">p." + u.p + "</span>" : "")); });
     });
     return out.length ? '<div class="small tb-units"><span class="lb">교과서</span> ' + out.join("<br>") + "</div>" : "";
   }
