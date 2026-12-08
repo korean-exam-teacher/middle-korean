@@ -802,7 +802,7 @@
       var ex = b.querySelector(".explain");
       if (!ex.classList.contains("hidden")) { ex.classList.add("hidden"); return; }
       ex.classList.remove("hidden"); ex.textContent = "해설을 불러오는 중…";
-      if (it.basic) { ex.innerHTML = "<b>정답 " + CIRC[it.answer] + "</b> " + rich(it.explain || "") + '<div class="muted small" style="margin-top:6px">「국어의 모든 것」 기초학력 문항(새로 만듦)</div>'; return; }
+      if (it.basic) { ex.innerHTML = "<b>정답 " + CIRC[it.answer] + "</b> " + rich(it.explain || "") + '<div class="muted small" style="margin-top:6px">' + (it.orig ? "원문항: 기초학력 진단-보정 시스템 보정 자료(고등학교 진단+A형 국어 1권) · 정답과 풀이는 「국어의 모든 것」" : "「국어의 모든 것」 기초학력 문항(새로 만듦)") + "</div>"; return; }
       (it.hp ? HP.loadExplain() : Kichul.loadExplain()).then(function (E) { ex.innerHTML = E[it.key] ? (it.hp ? rich(E[it.key]) : bank(E[it.key])) + '<div class="muted small" style="margin-top:6px">해설 출처: ' + (it.hp ? "전국연합학력평가 「정답 및 해설」(시·도 교육청, EBSi 제공)" : "문제은행 수록 「정답 및 해설」 원자료") + "</div>" : "이 문항은 해설이 아직 없습니다. 정답: " + CIRC[it.answer]; });
     };
   }
@@ -857,16 +857,22 @@
   /* ───────── 기초학력 증진 (#/basic, #/basic/<영역>/<단계>) — data/basic.js ───────── */
   var basicP = null;
   function loadBasic() {
-    if (!basicP) basicP = new Promise(function (res, rej) { if (window.BASIC) return res(); var x = document.createElement("script"); x.src = "data/basic.js?v=97"; x.onload = res; x.onerror = function () { rej(new Error("기초학력 자료를 불러오지 못했습니다.")); }; document.body.appendChild(x); });
+    if (!basicP) basicP = new Promise(function (res, rej) { if (window.BASIC) return res(); var x = document.createElement("script"); x.src = "data/basic.js?v=97"; x.onload = res; x.onerror = function () { rej(new Error("기초학력 자료를 불러오지 못했습니다.")); }; document.body.appendChild(x); })
+      /* v178: 공통국어 따라잡기(data/basic-cu.js) — 단원을 BASIC.units 로, 문항·지문은 BASIC 에 함께 넣는다(못 받아도 기존 영역은 그대로 쓴다) */
+      .then(function () { return new Promise(function (res) { if (window.BASIC_CU) return res(); var x = document.createElement("script"); x.src = "data/basic-cu.js?v=178"; x.onload = res; x.onerror = res; document.body.appendChild(x); }); })
+      .then(function () { var B = window.BASIC, C = window.BASIC_CU; if (!C || B.units) return;
+        B.units = C.units; B.units.forEach(function (u) { u.unit = 1; });
+        Object.keys(C.items).forEach(function (k) { B.items[k] = C.items[k]; }); Object.keys(C.passages).forEach(function (k) { B.passages[k] = C.passages[k]; }); });
     return basicP;
   }
   function isBasicKey(k) { return /^basic:/.test(k || ""); }
-  function basicArea(id) { return (window.BASIC.areas || []).filter(function (a) { return a.id === id; })[0]; }
+  function basicArea(id) { var B = window.BASIC; return (B.areas || []).concat(B.units || []).filter(function (a) { return a.id === id; })[0]; }
+  function basicLab(a, lv) { return a.unit ? "따라잡기 " + a.no + "단원" : a.name + " " + lv + "단계"; }
   function basicItem(key) {
     var B = window.BASIC, x = B.items[key]; if (!x) return null;
     var p = key.split(":"), a = basicArea(p[1]), lv = Number(p[2]), n = Number(p[3]);
     var bogi = x.bogi ? (/<보기>/.test(x.st) ? "<보기> " + x.bogi : x.bogi) : "";
-    return { key: key, basic: true, exam: a.name + " " + lv + "단계", no: n, stem: x.st, bogi: bogi, choices: x.ch, answer: x.a, explain: x.ex, pid: x.p, passage: null };
+    return { key: key, basic: true, exam: basicLab(a, lv), no: n, stem: x.st, bogi: bogi, choices: x.ch, answer: x.a, explain: x.ex, pid: x.p, passage: null, orig: x.o ? 1 : 0 };
   }
   function basicSummary(it) {
     var s = progress.solved[it.key];
@@ -879,7 +885,34 @@
       (!T() ? '<div class="bar"><i style="width:' + Math.round(ok / Math.max(1, n) * 100) + '%"></i></div>' : "") + "</span></a>";
   }
   function basicBanner() {
-    return '<a class="basic-banner" href="#/basic"><span class="bb-t">기초학력 증진</span><span class="bb-d">어휘 · 맞춤법 · 문장과 문법 · 사실적 읽기 · 추론적 읽기 · 문학 — 1단계부터 차근차근</span><span class="bb-go">들어가기 →</span></a>';
+    return '<a class="basic-banner" href="#/basic"><span class="bb-t">기초학력 증진</span><span class="bb-d">어휘 · 맞춤법 · 문장과 문법 · 사실적 읽기 · 추론적 읽기 · 문학 — 1단계부터 차근차근 · 공통국어 따라잡기 12단원</span><span class="bb-go">들어가기 →</span></a>';
+  }
+  /* v178: 공통국어 따라잡기 — 단원 카드, 단원 머리(알아두기·개념 정리), 단원 꼬리(이어 공부하기·출처·앞뒤 단원) */
+  function cuCard(u) {
+    var ks = u.sets["1"] || [], ok = 0; ks.forEach(function (k) { if (progress.solved[k] && progress.solved[k].ok) ok++; });
+    return '<a class="subj c-basic" href="#/basic/' + u.id + '"><span class="spine"></span><span class="in"><span class="cu-no">' + u.no + "단원</span><h3>" + esc(u.name) + '</h3><span class="meta">개념 ' + u.cards.length + "장 · 확인 문제 " + ks.length + "문항</span>" +
+      (!T() ? '<div class="bar"><i style="width:' + Math.round(ok / Math.max(1, ks.length) * 100) + '%"></i></div>' : "") + "</span></a>";
+  }
+  var CU_SRC = { a: "보정 자료(진단+A형)에서 옮김", k: "학습지원교육자료집을 바탕으로 정리", r: "한글 맞춤법 규정" };
+  function cuConcept(c) {
+    var x = '<section class="cu-card"><h3>' + esc(c.t) + "</h3>" + (c.lead ? '<p class="cu-lead">' + esc(c.lead) + "</p>" : "");
+    if (c.rows) x += '<table class="cu-t"><tbody>' + c.rows.map(function (r) { return "<tr><th>" + esc(r[0]) + "</th><td>" + esc(r[1]) + (r[2] ? '<span class="cu-ex">' + esc(r[2]) + "</span>" : "") + "</td></tr>"; }).join("") + "</tbody></table>";
+    if (c.list) x += (c.listT ? '<p class="cu-lt">' + esc(c.listT) + "</p>" : "") + '<ul class="cu-l">' + c.list.map(function (l) { return "<li>" + esc(l) + "</li>"; }).join("") + "</ul>";
+    if (c.p) x += c.p.map(function (t) { return '<p class="cu-p">' + esc(t) + "</p>"; }).join("");
+    return x + (c.src && CU_SRC[c.src] ? '<p class="cu-src">' + CU_SRC[c.src] + "</p>" : "") + "</section>";
+  }
+  function cuHead(u) {
+    return '<h1 class="title"><span class="cu-no big">' + u.no + "단원</span> " + esc(u.name) + "</h1>" + (u.full ? '<p class="muted small">자료집 단원 이름: ' + esc(u.full) + "</p>" : "") +
+      '<p class="sub"><b>이 단원을 마치면</b> ' + esc(u.goal) + "</p>" +
+      '<div class="cu-know"><b>알아두기</b>' + u.know.map(function (t) { return "<p>" + esc(t) + "</p>"; }).join("") + '<span class="cu-src">한국교육과정평가원, 「고등학교 공통국어 학습지원교육자료집」 ' + u.no + "단원(학생용)</span></div>" +
+      '<h2 class="cu-h2">개념 정리</h2><div class="cu-cards">' + u.cards.map(cuConcept).join("") + "</div>";
+  }
+  function cuFoot(u) {
+    var B = window.BASIC, i = B.units.indexOf(u), pv = B.units[i - 1], nx = B.units[i + 1];
+    var st = (u.stds || []).map(function (c) { var f = window.KOREAN && KOREAN.find(c); return f ? '<a class="btn sm line" href="#/learn/' + encodeURIComponent(c) + '">' + esc(c) + " " + esc(f.std.title || "") + "</a>" : ""; }).join("");
+    return (st ? '<h2 class="cu-h2">이어서 공부하기</h2><p class="muted small">이 단원과 이어지는 성취기준 학습 화면입니다. 개념 설명과 기출 문제를 더 볼 수 있습니다.</p><div class="cu-go">' + st + "</div>" : "") +
+      '<p class="cu-note">이 단원은 한국교육과정평가원 「고등학교 공통국어 학습지원교육자료집」 ' + u.no + "단원과 기초학력 진단-보정 시스템 보정 자료 ‘" + esc(u.a) + "’를 바탕으로 했습니다. 자료집의 활동지 전체는 선생님께 받을 수 있습니다.</p>" +
+      '<div class="basic-next">' + (pv ? '<a class="btn line" href="#/basic/' + pv.id + '">← ' + pv.no + "단원</a>" : '<a class="btn line" href="#/basic">단원 목록</a>') + (nx ? '<a class="btn dark" href="#/basic/' + nx.id + '">' + nx.no + "단원 " + esc(nx.name) + " →</a>" : '<a class="btn dark" href="#/basic">단원 목록</a>') + "</div>";
   }
   function viewBasic(aid, lv) {
     document.title = "기초학력 증진 · 국어의 모든 것";
@@ -891,8 +924,30 @@
         var html = '<main class="wrap">' + crumbs + '<h1 class="title">기초학력 증진</h1>' +
           '<p class="sub">국어의 기초가 부족한 학생을 위한 문제입니다. 영역마다 세 단계로, 쉬운 것부터 차근차근 올라갑니다.</p>' +
           '<div class="basic-lv">' + B.levels.map(function (l) { return '<div><b>' + esc(l.name) + " · " + esc(l.title) + "</b><span>" + esc(l.desc) + "</span></div>"; }).join("") + "</div>" +
-          '<div class="grid g3">' + B.areas.map(basicCard).join("") + "</div></main>";
+          '<div class="grid g3">' + B.areas.map(basicCard).join("") + "</div>" +
+          (B.units && B.units.length ? '<h2 class="cu-h" id="cu">공통국어 따라잡기</h2><p class="sub">고등학교 공통국어에서 꼭 알아야 할 열두 단원을 ‘알아두기 → 개념 정리 → 확인 문제’ 차례로 따라갑니다. 한국교육과정평가원 「고등학교 공통국어 학습지원교육자료집」의 단원 체계를 따랐습니다.</p>' +
+            '<div class="grid g3">' + B.units.map(cuCard).join("") + "</div>" : "") + "</main>";
         return h(shell("basic", html));
+      }
+      if (a.unit) {
+        var keysU = a.sets["1"] || [], htmlU = '<main class="wrap">' + '<div class="crumbs"><a href="#/">홈</a><i>›</i><a href="#/basic">기초학력 증진</a><i>›</i><a href="#/basic">공통국어 따라잡기</a><i>›</i>' + a.no + "단원</div>" + cuHead(a);
+        var segsU = [], curU = null;
+        keysU.forEach(function (k) {
+          var it = basicItem(k);
+          if (it.pid) { if (curU && curU.pid === it.pid) curU.items.push(it); else { curU = { pid: it.pid, items: [it] }; segsU.push(curU); } }
+          else { curU = null; segsU.push({ pid: null, items: [it] }); }
+        });
+        htmlU += '<h2 class="cu-h2">확인 문제 <small>' + keysU.length + "문항</small></h2>" +
+          (asgCan() ? '<div class="asg-bar"><button type="button" class="btn line" data-asg>이 단원 문항을 과제로 내기</button><span class="small muted">학생은 위쪽 ‘과제’ 탭에서 풀어 제출합니다</span></div>' : "");
+        segsU.forEach(function (sg) {
+          var q = sg.items.map(basicSummary).join("");
+          if (sg.pid) { var p = B.passages[sg.pid]; htmlU += '<section class="hp-set"><div class="hp-p"><div class="hp-ph fav"><span>' + esc(p.title) + "</span>" + fav("hak", "basic:" + sg.pid) + '</div><div class="ptext' + (p.poem ? " poem" : "") + '">' + bank(speakers(p.text)) + '</div></div><div class="hp-items">' + q + "</div></section>"; }
+          else htmlU += '<section class="hp-solo">' + q + "</section>";
+        });
+        h(shell("basic", htmlU + cuFoot(a) + "</main>"));
+        $app.querySelectorAll(".kq").forEach(function (d) { openKq(d); });
+        var abU = $app.querySelector("[data-asg]"); if (abU) abU.onclick = function () { asgGo(asgFromKeys(keysU), a.no + "단원 문항", { title: "공통국어 따라잡기 " + a.no + "단원", msg: "‘불휘 기픈 남ᄀᆞᆫ’ 기초학력 증진의 ‘공통국어 따라잡기 " + a.no + "단원’에서 개념 정리를 먼저 읽고 풀어 보세요." }); };
+        return;
       }
       lv = Number(lv) || 1; if (lv < 1 || lv > 3) lv = 1;
       var L = B.levels[lv - 1], keys = a.sets[String(lv)] || [];
@@ -1024,7 +1079,7 @@
   function favWhen(ns, k) { var d = new Date(KFAV.at(ns, k)); return (d.getMonth() + 1) + "." + d.getDate() + ". 넣음"; }
   function basicWhere(pid) {   /* 기초학력 지문이 쓰인 영역·단계 */
     var B = window.BASIC, out = null;
-    (B.areas || []).forEach(function (a) { ["1", "2"].forEach(function (lv) { (a.sets[lv] || []).forEach(function (k) { if (!out && B.items[k] && B.items[k].p === pid) out = { a: a, lv: Number(lv) }; }); }); });
+    (B.areas || []).concat(B.units || []).forEach(function (a) { ["1", "2"].forEach(function (lv) { (a.sets[lv] || []).forEach(function (k) { if (!out && B.items[k] && B.items[k].p === pid) out = { a: a, lv: Number(lv) }; }); }); });
     return out;
   }
   function favRows() {
@@ -1032,7 +1087,7 @@
     KFAV.keys("hak").forEach(function (k) {
       if (k.indexOf("basic:") === 0) {
         var bp = window.BASIC && BASIC.passages[k.slice(6)], w = bp && basicWhere(k.slice(6)); if (!bp || !w) return;
-        out.push({ ns: "hak", k: k, a: "기초학력", a2: w.a.name + " " + w.lv + "단계", b: "", t: bp.title, s: favSnip(bp.text), rank: 0 }); return;
+        out.push({ ns: "hak", k: k, a: "기초학력", a2: basicLab(w.a, w.lv), b: "", t: bp.title, s: favSnip(bp.text), rank: 0 }); return;
       }
       var e = HP.ready() && HP.exam(k.split("||")[0]); if (!e || !HP.has(k)) return;
       var p = HP.passage(k), ks = HP.itemsOf(k), i0 = ks.length ? HP.item(ks[0]) : null, ar = k.split("||")[1];
@@ -2238,7 +2293,7 @@
   function asgBasic(it, seen) {
     var B = window.BASIC, bp = it.pid && B && B.passages[it.pid], pk = bp ? "basic:" + it.pid : "", first = !!pk && !seen[pk]; if (pk) seen[pk] = 1;
     var n = Math.min(5, (it.choices || []).length);
-    return { k: "hak:" + it.key, a: "기초학력", title: it.exam + " " + it.no + "번", topic: "", src: "국어의 모든 것 기초학력 문항", nc: n, q: [], p: null,
+    return { k: "hak:" + it.key, a: "기초학력", title: it.exam + " " + it.no + "번", topic: "", src: it.orig ? "원문항: 기초학력 진단-보정 시스템 보정 자료(진단+A형) · 풀이: 국어의 모든 것" : "국어의 모든 것 기초학력 문항", nc: n, q: [], p: null,
       txt: { pk: pk, pas: first ? asgTxt(bp.text) : "", ask: asgTxt(it.stem), body: asgTxt(it.bogi), ch: (it.choices || []).slice(0, n).map(asgTxt) }, ans: it.answer || 0 };
   }
   /* 문항 열쇠 여러 개 → 과제 문항(같은 지문의 문항은 붙여 둔다 — 지문은 처음 한 번만 싣는다) */
