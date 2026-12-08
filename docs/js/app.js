@@ -479,7 +479,7 @@
       '<div class="panseo board"><div class="lb">오늘의 판서</div><h2>' + esc(st.title) + "</h2>" +
       ((st.concepts || []).length ? "<dl>" + st.concepts.map(function (c) { return "<dt>" + esc(c.term) + "</dt><dd>" + rich(c.desc) + srcMark(st, c.src) + "</dd>"; }).join("") + "</dl>" : "") + "</div>" +
       '<div class="prose">' + (st.explain || []).map(function (p) { return "<p>" + rich(p) + "</p>"; }).join("") + "</div>" +
-      sourcesHtml(st) +
+      sourcesHtml(st) + '<div id="basic-help" class="no-print"></div>' +
       '<div class="done-row"><span></span><button class="btn dark" data-tab="basic">기본 단계로 →</button></div></section>';
 
     LV.forEach(function (l, li) {
@@ -499,6 +499,12 @@
     h(shell(s.school, html));
     bindLearn(r, tab);
     fillResources(code);
+    /* v179: 이 성취기준과 이어진 공통국어 따라잡기 단원이 있으면 '기초가 부족하면' 안내 */
+    if (/공국/.test(code)) loadBasic().then(function () {
+      var box = document.getElementById("basic-help"), us = (window.BASIC.units || []).filter(function (u) { return (u.stds || []).indexOf(code) >= 0; });
+      if (!box || !us.length) return;
+      box.innerHTML = '<div class="cu-rel"><b>기초가 부족하면</b><span class="muted small">‘기초학력 증진 › 공통국어 따라잡기’에서 이 성취기준의 개념을 쉬운 말로 먼저 정리하고 확인 문제를 풀 수 있습니다.</span><div class="cu-go">' + cuLinkBtns(us.map(function (u) { return u.no; })) + "</div></div>";
+    }).catch(function () {});
   }
 
   /* 교과서 단원(data/textbooks.js) */
@@ -893,6 +899,16 @@
     return '<a class="subj c-basic" href="#/basic/' + u.id + '"><span class="spine"></span><span class="in"><span class="cu-no">' + u.no + "단원</span><h3>" + esc(u.name) + '</h3><span class="meta">개념 ' + u.cards.length + "장 · 확인 문제 " + ks.length + "문항</span>" +
       (!T() ? '<div class="bar"><i style="width:' + Math.round(ok / Math.max(1, ks.length) * 100) + '%"></i></div>' : "") + "</span></a>";
   }
+  /* v179: 기초 영역 ↔ 공통국어 따라잡기 단원 대응(영역 화면·단원 화면·성취기준 학습 화면에서 서로 잇는다) */
+  var AREA_CU = { vocab: [3, 1], spell: [11, 5], sent: [11, 4], fact: [3, 9, 10], infer: [9, 10, 12], lit: [6, 7] };
+  function cuByNo(n) { return (window.BASIC.units || []).filter(function (u) { return u.no === n; })[0]; }
+  function cuLinkBtns(nos) { return nos.map(cuByNo).filter(Boolean).map(function (u) { return '<a class="btn sm line" href="#/basic/' + u.id + '">' + u.no + "단원 " + esc(u.name) + "</a>"; }).join(""); }
+  function areaOfCu(n) { return (window.BASIC.areas || []).filter(function (a) { return (AREA_CU[a.id] || []).indexOf(n) >= 0; }); }
+  function basicFlow() {
+    return '<ol class="basic-flow"><li><b>① 진단</b><span>영역마다 1단계를 풀어 보고, 많이 틀린 영역을 찾습니다.</span></li>' +
+      '<li><b>② 보충</b><span>약한 영역의 2단계와, 그 영역과 이어진 <b>공통국어 따라잡기</b> 단원에서 개념 정리를 읽고 확인 문제를 풉니다.</span></li>' +
+      '<li><b>③ 확인</b><span>3단계 학력평가 문항으로 실제 시험에서도 풀리는지 확인합니다.</span></li></ol>';
+  }
   var CU_SRC = { a: "보정 자료(진단+A형)에서 옮김", k: "학습지원교육자료집을 바탕으로 정리", r: "한글 맞춤법 규정" };
   function cuConcept(c) {
     var x = '<section class="cu-card"><h3>' + esc(c.t) + "</h3>" + (c.lead ? '<p class="cu-lead">' + esc(c.lead) + "</p>" : "");
@@ -910,7 +926,9 @@
   function cuFoot(u) {
     var B = window.BASIC, i = B.units.indexOf(u), pv = B.units[i - 1], nx = B.units[i + 1];
     var st = (u.stds || []).map(function (c) { var f = window.KOREAN && KOREAN.find(c); return f ? '<a class="btn sm line" href="#/learn/' + encodeURIComponent(c) + '">' + esc(c) + " " + esc(f.std.title || "") + "</a>" : ""; }).join("");
+    var ar = areaOfCu(u.no).map(function (x) { return '<a class="btn sm line" href="#/basic/' + x.id + '/1">' + esc(x.name) + " 1단계</a>"; }).join("");
     return (st ? '<h2 class="cu-h2">이어서 공부하기</h2><p class="muted small">이 단원과 이어지는 성취기준 학습 화면입니다. 개념 설명과 기출 문제를 더 볼 수 있습니다.</p><div class="cu-go">' + st + "</div>" : "") +
+      (ar ? '<h2 class="cu-h2">기초부터 다지려면</h2><p class="muted small">확인 문제가 어려웠다면 이 단원과 이어지는 기초 영역을 1단계부터 풀어 보세요.</p><div class="cu-go">' + ar + "</div>" : "") +
       '<p class="cu-note">이 단원은 한국교육과정평가원 「고등학교 공통국어 학습지원교육자료집」 ' + u.no + "단원과 기초학력 진단-보정 시스템 보정 자료 ‘" + esc(u.a) + "’를 바탕으로 했습니다. 자료집의 활동지 전체는 선생님께 받을 수 있습니다.</p>" +
       '<div class="basic-next">' + (pv ? '<a class="btn line" href="#/basic/' + pv.id + '">← ' + pv.no + "단원</a>" : '<a class="btn line" href="#/basic">단원 목록</a>') + (nx ? '<a class="btn dark" href="#/basic/' + nx.id + '">' + nx.no + "단원 " + esc(nx.name) + " →</a>" : '<a class="btn dark" href="#/basic">단원 목록</a>') + "</div>";
   }
@@ -923,6 +941,7 @@
       if (!a) {
         var html = '<main class="wrap">' + crumbs + '<h1 class="title">기초학력 증진</h1>' +
           '<p class="sub">국어의 기초가 부족한 학생을 위한 문제입니다. 영역마다 세 단계로, 쉬운 것부터 차근차근 올라갑니다.</p>' +
+          (B.units && B.units.length ? basicFlow() : "") +
           '<div class="basic-lv">' + B.levels.map(function (l) { return '<div><b>' + esc(l.name) + " · " + esc(l.title) + "</b><span>" + esc(l.desc) + "</span></div>"; }).join("") + "</div>" +
           '<div class="grid g3">' + B.areas.map(basicCard).join("") + "</div>" +
           (B.units && B.units.length ? '<h2 class="cu-h" id="cu">공통국어 따라잡기</h2><p class="sub">고등학교 공통국어에서 꼭 알아야 할 열두 단원을 ‘알아두기 → 개념 정리 → 확인 문제’ 차례로 따라갑니다. 한국교육과정평가원 「고등학교 공통국어 학습지원교육자료집」의 단원 체계를 따랐습니다.</p>' +
@@ -954,6 +973,8 @@
       var head = '<main class="wrap">' + crumbs + '<h1 class="title">' + esc(a.name) + '</h1><p class="sub">' + esc(a.desc) + "</p>" +
         '<nav class="area-tabs">' + B.levels.map(function (l) { return '<a href="#/basic/' + a.id + "/" + l.lv + '"' + (l.lv === lv ? ' class="on"' : "") + ">" + esc(l.name) + " <small>" + esc(l.title) + "</small></a>"; }).join("") + "</nav>" +
         '<p class="muted small">' + esc(L.desc) + "</p>";
+      var cuB = B.units && AREA_CU[a.id] ? cuLinkBtns(AREA_CU[a.id]) : "";
+      if (cuB) head += '<div class="cu-rel"><b>공통국어에서는</b><span class="muted small">이 영역과 이어지는 ‘공통국어 따라잡기’ 단원입니다. 개념 정리부터 다시 읽어 보세요.</span><div class="cu-go">' + cuB + "</div></div>";
       if (lv < 3) {
         var segs = [], cur = null;
         keys.forEach(function (k) {

@@ -677,3 +677,13 @@ details.kq.hp-exam > summary .st { display: none; }
 .asg-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0 16px; }
 .asg-bar .small { line-height: 1.5; }
 @media print { .asg-bar { display: none !important; } }
+
+/* v179: 기초학력 — 진단·보충·확인 흐름, 영역↔단원 잇기 */
+.basic-flow { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0 6px; padding: 0; counter-reset: none; }
+.basic-flow li { background: var(--bg-soft, #F6F6F3); border-radius: 8px; padding: 12px 14px; font-size: 13.5px; line-height: 1.6; color: var(--text-sub, #62625E); word-break: keep-all; }
+.basic-flow b { display: block; color: var(--text, #262625); font-size: 14.5px; margin-bottom: 2px; }
+.basic-flow li span b { display: inline; font-size: inherit; margin: 0; }
+@media (max-width: 700px) { .basic-flow { grid-template-columns: 1fr; } }
+.cu-rel { border: 1px solid var(--line, #E7E7E4); border-radius: 8px; padding: 12px 14px; margin: 14px 0 18px; }
+.cu-rel > b { display: block; font-size: 14.5px; margin-bottom: 2px; }
+.cu-rel > span { display: block; margin-bottom: 8px; word-break: keep-all; }
