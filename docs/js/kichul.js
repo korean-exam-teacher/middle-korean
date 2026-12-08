@@ -7,6 +7,8 @@
 (function () {
   var loading = null, pool = null, byKey = {}, passages = {}, choices = {}, figs = { i: {}, p: {} };
   var expLoading = null, byPas = null;
+  /* v165: 지문 안내문(큰 발문, 예: "다음은 학생의 발표이다. 물음에 답하시오.") — 문제은행 data/sn-inst.json, 키는 지문 키와 같다 */
+  var INST = null, INST_DEF = "다음 글을 읽고 물음에 답하시오.";
   var cache = {};
 
   /* 교육과정 영역 → 문제은행 유형갈래 */
@@ -41,7 +43,8 @@
     /* v136: 새 회차는 덧붙임 파일(문제은행 data/kb_add.js)로 — kb.js(9MB)를 통째로 다시 올리지 않으려고. 못 받아도 예전 기출은 그대로 */
     loading = Promise.all([remoteOr("data/kb.js", "data/kichul/bank.js").then(function () { if (BASE && figBase === BASE) return script(BASE + "data/kb_add.js?v=141").catch(function () { window.KB_ADD = null; }); }), script("data/kichul/brackets.js").catch(function () { window.KB_BRACKETS = {}; }),
       script("data/kichul/brackets-manual.js").catch(function () { window.KB_BRACKETS_MANUAL = {}; }),
-      window.MAP2015 ? Promise.resolve() : script("data/mapping-2015.js")]).then(function () {
+      window.MAP2015 ? Promise.resolve() : script("data/mapping-2015.js"),
+      BASE ? fetch(BASE + "data/sn-inst.json?v=150").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { INST = j && typeof j === "object" ? j : null; }).catch(function () { INST = null; }) : Promise.resolve()]).then(function () {
       /* 사람이 정한 범위가 자동 추출보다 우선(같은 표시면 덮어씀) */
       var M = window.KB_BRACKETS_MANUAL || {}, B = window.KB_BRACKETS = window.KB_BRACKETS || {};
       var A = window.KB_ADD || null;
@@ -183,7 +186,8 @@
       stem: it["발문"], bogi: it["보기"], choices: choices[key] || [], answer: Number(it["정답"]), score: Number(it["배점"]) || 2,
       group: it["유형묶음"], fig: fi || null,
       bogiBrackets: (window.KB_BRACKETS || {})["보기:" + key] || [],
-      passage: r.pkey ? { key: r.pkey, text: passages[r.pkey] || "", fig: pf ? pf.f : null, brackets: (window.KB_BRACKETS || {})[r.pkey] || [] } : null
+      /* 안내문 자료를 못 받았으면 비워 둔다(지어내지 않음). 받았는데 그 지문 것이 없으면(스캔본 독서·문학) 3단계 인쇄와 같이 기본 문구 */
+      passage: r.pkey ? { key: r.pkey, inst: INST ? (INST[r.pkey] || INST_DEF) : "", text: passages[r.pkey] || "", fig: pf ? pf.f : null, brackets: (window.KB_BRACKETS || {})[r.pkey] || [] } : null
     };
   }
 

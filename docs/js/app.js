@@ -674,7 +674,7 @@
         '<div class="ptext pfig">' + figImgs(it.passage.fig, it.range + "번 지문") + "</div>" +
         (it.passage.text ? '<div class="ptext hidden" data-ptext>' + ptxt + "</div>" : "") :
         '<div class="ptext">' + ptxt + "</div>";
-      left = "<div>" + (it.passage.key ? '<div class="hp-ph fav"><span>[' + esc(it.range) + "] 지문</span>" + fav("sn", it.passage.key) + "</div>" : "") + left + "</div>";
+      left = "<div>" + (it.passage.key ? '<div class="hp-ph fav"><span>[' + esc(it.range) + "] " + esc(it.passage.inst || "지문") + "</span>" + fav("sn", it.passage.key) + "</div>" : "") + left + "</div>";
     }
     right += '<p class="stem">' + bank(it.stem) + (it.score === 3 && !/3점/.test(it.stem) ? " [3점]" : "") + "</p>";
     if (it.fig && it.fig.m === "bogi") right += figImgs(it.fig.f, "보기");
@@ -1195,7 +1195,7 @@
         if (g.kind === "h") left = hpHead(it0.passage) + hpPassageHtml(it0.passage, it0.passage.range + "번 지문");
         else if (g.kind === "b") { var bp = window.BASIC.passages[it0.pid]; left = '<div class="hp-ph fav"><span>' + esc(bp.title) + "</span>" + fav("hak", "basic:" + it0.pid) + '</div><div class="ptext' + (bp.poem ? " poem" : "") + '">' + bank(bp.text) + "</div>"; }
         else { var P = it0.passage, ptxt = bankBr(P.text, P.brackets);
-          left = '<div class="hp-ph fav"><span>[' + esc(it0.range) + "] 지문</span>" + fav("sn", P.key) + "</div>" + (P.fig ? '<div class="pfig-bar"><span>원본 문제지 그림</span>' + (P.text ? '<button type="button" class="btn sm line" data-pfig>글자로 보기</button>' : "") + "</div>" +
+          left = '<div class="hp-ph fav"><span>[' + esc(it0.range) + "] " + esc(P.inst || "지문") + "</span>" + fav("sn", P.key) + "</div>" + (P.fig ? '<div class="pfig-bar"><span>원본 문제지 그림</span>' + (P.text ? '<button type="button" class="btn sm line" data-pfig>글자로 보기</button>' : "") + "</div>" +
             '<div class="ptext pfig">' + figImgs(P.fig, it0.range + "번 지문") + "</div>" + (P.text ? '<div class="ptext hidden" data-ptext>' + ptxt + "</div>" : "") : '<div class="ptext">' + ptxt + "</div>"); }
         html += '<section class="hp-set"><div class="hp-p pfig-wrap">' + left + '</div><div class="hp-items">' + qs + "</div></section>";
       });
@@ -2054,7 +2054,8 @@
           });
           if (o.kq) {
             var sel = Kichul.select(st, s, r.area)[l.key] || [];
-            sel.forEach(function (k) { p += printKq(Kichul.item(k), o.ans); });
+            var lastP = null;
+            sel.forEach(function (k) { var it = Kichul.item(k), pk = it && it.passage ? it.passage.key : null; p += printKq(it, o.ans, !!pk && pk === lastP); lastP = pk; });
           }
         }
         if (p.length === len0) { p = p0; return; }   /* v164: 실을 것이 없는 단계는 제목만 덩그러니 싣지 않는다 */
@@ -2084,11 +2085,13 @@
     }
   }
   /* v164: 지문은 쪽을 넘겨 이어 싣고(.ppass), 문항(발문+보기+선지, .pkq-q)은 쪼개지 않는다. 선지가 상자 안에 있으면 선지를 되풀이하지 않는다 */
-  function printKq(it, ans) {
+  function printKq(it, ans, noPass) {
     if (!it) return "";
     var ex = it.exam.replace("학년도 ", " ").replace("대학수학능력시험", "수능").replace("모의평가", "모평");
-    var o = '<div class="pkq">';
-    if (it.passage) o += it.passage.fig ? '<div class="ppass pfigs">' + figImgs(it.passage.fig, "지문", 1) + "</div>" : '<div class="ppass">' + bankBr(it.passage.text, it.passage.brackets) + "</div>";
+    var o = '<div class="pkq' + (it.passage && !noPass ? "" : " solo") + '">';
+    /* v165: 지문 위에 원본의 지문 안내문(큰 발문)을 단다 — 문항과 다음 지문이 뚜렷이 갈린다. 바로 앞 문항과 같은 지문이면 지문을 되풀이하지 않는다 */
+    if (it.passage && !noPass) o += '<div class="pinst">[' + esc(it.range) + "] " + esc(it.passage.inst || "") + "</div>";
+    if (it.passage && !noPass) o += it.passage.fig ? '<div class="ppass pfigs">' + figImgs(it.passage.fig, "지문", 1) + "</div>" : '<div class="ppass">' + bankBr(it.passage.text, it.passage.brackets) + "</div>";
     o += '<div class="pkq-q"><div class="pq">' + bank(it.stem) + ' <span class="pex">(' + esc(ex) + " " + it.no + "번)</span></div>";
     if (it.fig && it.fig.m === "bogi") o += figImgs(it.fig.f, "보기", 1, it.fig.w || 872);
     else if (it.bogi && !(it.fig && it.fig.m === "ch")) { var m = /^<\s*([^<>]{1,12}?)\s*>\s*/.exec(plain(it.bogi)); o += '<div class="bogi">' + (m ? '<span class="bl">&lt; ' + esc(m[1]) + " &gt;</span>" + bankBr(it.bogi.slice(it.bogi.indexOf(">") + 1).replace(/^\s+/, ""), it.bogiBrackets) : bankBr(it.bogi, it.bogiBrackets)) + "</div>"; }
