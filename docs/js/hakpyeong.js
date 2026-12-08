@@ -7,7 +7,7 @@
  * 출처: 각 시·도 교육청 주관 전국연합학력평가 문제지·정답 및 해설(EBSi 제공)
  */
 (function () {
-  var BASE = "data/hakpyeong/", VER = window.HP_VER || "137";
+  var BASE = "data/hakpyeong/", VER = window.HP_VER || "164";
   var loading = null, expLoading = null, D = null, EX = {}, TEXT = {}, tLoading = {}, tWait = {}, byP = null;
   function script(src) {
     return new Promise(function (res, rej) {

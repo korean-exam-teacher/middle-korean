@@ -588,7 +588,24 @@
     return '<details class="kq" data-key="' + esc(it.key) + '"><summary><span class="src">' + esc(ex) + " " + it.no + "번</span>" +
       '<span class="st">' + esc(plain(it.stem).replace(/^\d+\.\s*/, "")) + '</span><span class="res' + (s ? (s.ok ? " o" : " x") : "") + '">' + (s ? (s.ok ? "맞힘" : "틀림") : "") + "</span></summary><div class=\"kq-body\"></div></details>";
   }
-  function figImgs(f, alt) { return String(f).split(" ").map(function (x) { return '<img class="fig" src="' + esc(window.Kichul && Kichul.figBase ? Kichul.figBase() : "data/kichul/") + esc(x) + '" alt="' + esc(alt) + '" loading="lazy">'; }).join(""); }
+  function figImgs(f, alt, eager, w) { return String(f).split(" ").map(function (x) { return '<img class="fig" src="' + esc(window.Kichul && Kichul.figBase ? Kichul.figBase() : "data/kichul/") + esc(x) + '" alt="' + esc(alt) + '"' + (eager ? "" : ' loading="lazy"') + (w ? ' style="width:' + (w / 872 * 100).toFixed(1) + 'mm"' : "") + ">"; }).join(""); }
+  /* v164: 선지가 상자(<보기>·제시 자료·선택지 그림) 안에 ①~⑤로 들어 있는 문항은 선지를 따로 되풀이하지 않는다(번호만 고름, 인쇄에서는 뺌).
+     INBOX_FIG: '보기' 그림이 선지까지 담고 있는 평가원 문항의 그림 이름(원본 그림을 하나씩 보고 정함), INBOX_HP: 같은 경우의 학력평가 문항 */
+  var INBOX_FIG = " i008 i009 i030 i037 i046 i052 i065 i073 i078 i079 i084 i092 i100 i114 i116 i117 i132 i160 i203 i204 i206 i208 i222 i223 i227 i229 i231 i233 i241 m07 e07 ";
+  var INBOX_HP = { "2022-06-고1||국어||34": 1, "2023-06-고1||국어||24": 1, "2023-06-고2||국어||12": 1, "2023-06-고2||국어||21": 1, "2025-06-고2||국어||15": 1, "2025-10-고2||국어||13": 1, "2026-06-고2||국어||7": 1 };
+  function chInBox(it) {
+    if (!it || it.basic) return false;
+    var ch = (it.choices || []).map(function (c) { return plain(c).replace(/\s+/g, ""); }), full = ch.filter(Boolean).length;
+    if (!full) return true;                                   /* 선지 글이 아예 없음(그림·상자 안에만 있음) */
+    if (it.hp) { if (it.choiceCrops && full < 5) return true; if (INBOX_HP[it.key]) return true; if (it.bogiCrops) return false; }
+    else if (it.fig) { if (it.fig.m === "ch") return true; return INBOX_FIG.indexOf(" " + String(it.fig.f).replace(/^.*\//, "").replace(/\.\w+$/, "") + " ") >= 0; }
+    var b = plain(it.bogi), nb = b.replace(/[\s·…‥.]/g, "");
+    for (var n = 1; n <= 5; n++) if (b.indexOf(CIRC[n]) < 0) return false;
+    var inc = ch.filter(function (c) { c = c.replace(/[·…‥.]/g, ""); return c.length >= 2 && nb.indexOf(c) >= 0; }).length, lead = {};
+    (b.match(/[…·.‥]{2,}\s*[①-⑤]/g) || []).forEach(function (m) { lead[m.slice(-1)] = 1; });
+    return inc >= 4 || Object.keys(lead).length === 5;
+  }
+  function numChoices() { var o = '<ul class="choices hp-ch">'; for (var n = 1; n <= 5; n++) o += '<li><button type="button" data-n="' + n + '" aria-label="' + n + '번"><span class="cn">' + CIRC[n] + "</span></button></li>"; return o + "</ul>"; }
   /* 원본 쪽 그림에서 한 부분만 보이기(문항 모양 그대로) */
   function cropHtml(list, alt) {
     return (list || []).map(function (c) {
@@ -638,10 +655,12 @@
     if (it.bogiCrops) right += '<div class="hp-fig">' + cropHtml(it.bogiCrops, it.no + "번 자료") + "</div>";
     else if (it.bogi || it.bogiLabel) right += '<div class="bogi">' + (it.bogiLabel ? '<span class="bl">&lt; ' + esc(it.bogiLabel) + " &gt;</span>" : "") + bankBr(it.bogi, it.bogiBrackets) + "</div>";
     if (it.choiceCrops) right += '<div class="hp-fig">' + cropHtml(it.choiceCrops, it.no + "번 선택지") + "</div>";
-    var onlyNum = it.choiceCrops && !(it.choices && it.choices.length === 5);
-    right += '<ul class="choices' + (onlyNum ? " hp-ch" : "") + '">';
-    for (var n = 1; n <= 5; n++) right += '<li><button type="button" data-n="' + n + '"' + (onlyNum ? ' aria-label="' + n + '번"' : "") + '><span class="cn">' + CIRC[n] + "</span>" + (onlyNum ? "" : "<span>" + bank(it.choices[n - 1] || "") + "</span>") + "</button></li>";
-    right += '</ul><div class="verdict hidden"></div><div class="kq-tools"><button type="button" class="btn sm dark" data-grade disabled>채점하기</button><button class="btn sm line" data-exp>해설 보기</button>' + bkBtn(it.key) + '<button class="btn sm line tv-only" data-showans>정답 보기</button></div><div class="explain hidden"></div>';
+    var onlyNum = chInBox(it);
+    if (onlyNum) right += numChoices();
+    else { right += '<ul class="choices">';
+      for (var n = 1; n <= 5; n++) right += '<li><button type="button" data-n="' + n + '"><span class="cn">' + CIRC[n] + "</span><span>" + bank(it.choices[n - 1] || "") + "</span></button></li>";
+      right += "</ul>"; }
+    right += '<div class="verdict hidden"></div><div class="kq-tools"><button type="button" class="btn sm dark" data-grade disabled>채점하기</button><button class="btn sm line" data-exp>해설 보기</button>' + bkBtn(it.key) + '<button class="btn sm line tv-only" data-showans>정답 보기</button></div><div class="explain hidden"></div>';
     return { two: !!left, html: left ? left + "<div>" + right + "</div>" : right };
   }
   function kqBody(it) {
@@ -659,11 +678,13 @@
     }
     right += '<p class="stem">' + bank(it.stem) + (it.score === 3 && !/3점/.test(it.stem) ? " [3점]" : "") + "</p>";
     if (it.fig && it.fig.m === "bogi") right += figImgs(it.fig.f, "보기");
-    else if (it.bogi) { var m = /^<\s*([^<>]{1,12}?)\s*>\s*/.exec(plain(it.bogi)); right += '<div class="bogi">' + (m ? '<span class="bl">&lt; ' + esc(m[1]) + " &gt;</span>" + bankBr(it.bogi.slice(it.bogi.indexOf(">") + 1).replace(/^\s+/, ""), it.bogiBrackets) : bankBr(it.bogi, it.bogiBrackets)) + "</div>"; }
-    if (it.fig && it.fig.m === "ch") right += figImgs(it.fig.f, "선택지");
-    right += '<ul class="choices">';
-    for (var n = 1; n <= (it.basic ? it.choices.length : 5); n++) right += '<li><button type="button" data-n="' + n + '"><span class="cn">' + CIRC[n] + "</span><span>" + bank(it.choices[n - 1] != null ? it.choices[n - 1] : "") + "</span></button></li>";
-    right += '</ul><div class="verdict hidden"></div><div class="kq-tools"><button type="button" class="btn sm dark" data-grade disabled>채점하기</button><button class="btn sm line" data-exp>해설 보기</button>' + bkBtn(it.key) + '' + '<button class="btn sm line tv-only" data-showans>정답 보기</button>' + '</div><div class="explain hidden"></div>';
+    else if (it.bogi && !(it.fig && it.fig.m === "ch")) { var m = /^<\s*([^<>]{1,12}?)\s*>\s*/.exec(plain(it.bogi)); right += '<div class="bogi">' + (m ? '<span class="bl">&lt; ' + esc(m[1]) + " &gt;</span>" + bankBr(it.bogi.slice(it.bogi.indexOf(">") + 1).replace(/^\s+/, ""), it.bogiBrackets) : bankBr(it.bogi, it.bogiBrackets)) + "</div>"; }
+    if (it.fig && it.fig.m === "ch") right += figImgs(it.fig.f, "선택지");   /* v164: 이 그림은 <보기>와 선지를 함께 담고 있다 → 글 <보기>·글 선지를 되풀이하지 않음 */
+    if (chInBox(it)) right += numChoices();
+    else { right += '<ul class="choices">';
+      for (var n = 1; n <= (it.basic ? it.choices.length : 5); n++) right += '<li><button type="button" data-n="' + n + '"><span class="cn">' + CIRC[n] + "</span><span>" + bank(it.choices[n - 1] != null ? it.choices[n - 1] : "") + "</span></button></li>";
+      right += "</ul>"; }
+    right += '<div class="verdict hidden"></div><div class="kq-tools"><button type="button" class="btn sm dark" data-grade disabled>채점하기</button><button class="btn sm line" data-exp>해설 보기</button>' + bkBtn(it.key) + '' + '<button class="btn sm line tv-only" data-showans>정답 보기</button>' + '</div><div class="explain hidden"></div>';
     return { two: !!left, html: left ? left + "<div>" + right + "</div>" : right };
   }
   function fillHp(code) {
@@ -1991,7 +2012,10 @@
       opts.querySelectorAll("input").forEach(function (i) { i.onchange = draw; i.oninput = draw; });
       draw();
     });
-    $app.querySelector("[data-print]").onclick = function () { window.print(); };
+    /* v164: 그림(지문·보기)이 다 뜬 뒤에 인쇄 — 덜 뜬 채 인쇄하면 지문 자리가 빈 상자로 나온다 */
+    $app.querySelector("[data-print]").onclick = function () { var bt = this, st0 = $app.querySelector(".paper-stack"); bt.disabled = true; bt.textContent = "그림을 불러오는 중…";
+      var go = function () { bt.disabled = false; bt.textContent = "인쇄하기"; window.print(); };
+      Promise.race([paperImages(st0), new Promise(function (r) { setTimeout(r, 8000); })]).then(go, go); };
     function draw() {
       var on = {}; opts.querySelectorAll("[name=sec]:checked").forEach(function (i) { on[i.value] = 1; });
       var o = { ans: opts.querySelector("[name=ans]").checked, lines: opts.querySelector("[name=lines]").checked, kq: !mid && opts.querySelector("[name=kq]").checked, src: opts.querySelector("[name=src]").checked };
@@ -2007,8 +2031,8 @@
       }
       LV.forEach(function (l) {
         if (!on[l.key]) return;
-        var lv = (st.levels || {})[l.key] || {}, n = 0;
-        p += '<section class="ps"><h2>' + l.name + " 단계 <small>" + esc(lv.goal || "") + "</small></h2>";
+        var lv = (st.levels || {})[l.key] || {}, n = 0, p0 = p, len0;
+        p += '<section class="ps"><h2>' + l.name + " 단계 <small>" + esc(lv.goal || "") + "</small></h2>"; len0 = p.length;
         if (mid) {
           (lv.blocks || []).forEach(function (b) {
             p += '<div class="pb"><h3>' + esc(b.title || "") + "</h3>";
@@ -2033,6 +2057,7 @@
             sel.forEach(function (k) { p += printKq(Kichul.item(k), o.ans); });
           }
         }
+        if (p.length === len0) { p = p0; return; }   /* v164: 실을 것이 없는 단계는 제목만 덩그러니 싣지 않는다 */
         p += "</section>";
       });
       var rub = opts.querySelector("[name=rub]") && opts.querySelector("[name=rub]").checked;
@@ -2055,20 +2080,69 @@
       if (o.src && (st.sources || []).length) p += '<footer class="psrc"><b>근거 자료</b> ' + st.sources.map(function (x, i) { return "[" + (i + 1) + "] " + esc(x.t); }).join(" · ") + "</footer>";
       p += '<footer class="pfoot">국어의 모든 것 · 2022 개정 교육과정' + (o.kq ? " · 기출 문항 저작권: 한국교육과정평가원" : "") + "</footer></article>";
       $app.querySelector(".paper-stack").innerHTML = p;
+      paperImages($app.querySelector(".paper-stack"));
     }
   }
+  /* v164: 지문은 쪽을 넘겨 이어 싣고(.ppass), 문항(발문+보기+선지, .pkq-q)은 쪼개지 않는다. 선지가 상자 안에 있으면 선지를 되풀이하지 않는다 */
   function printKq(it, ans) {
     if (!it) return "";
     var ex = it.exam.replace("학년도 ", " ").replace("대학수학능력시험", "수능").replace("모의평가", "모평");
     var o = '<div class="pkq">';
-    if (it.passage) o += '<div class="ppass">' + (it.passage.fig ? figImgs(it.passage.fig, "지문") : bankBr(it.passage.text, it.passage.brackets)) + "</div>";
-    o += '<div class="pq">' + bank(it.stem) + ' <span class="pex">(' + esc(ex) + " " + it.no + "번)</span></div>";
-    if (it.fig && it.fig.m === "bogi") o += figImgs(it.fig.f, "보기");
-    else if (it.bogi) o += '<div class="bogi">' + bankBr(it.bogi, it.bogiBrackets) + "</div>";
-    if (it.fig && it.fig.m === "ch") o += figImgs(it.fig.f, "선택지");
-    o += '<ol class="pch">' + [1, 2, 3, 4, 5].map(function (n) { return "<li>" + CIRC[n] + " " + bank(it.choices[n - 1] || "") + "</li>"; }).join("") + "</ol>";
+    if (it.passage) o += it.passage.fig ? '<div class="ppass pfigs">' + figImgs(it.passage.fig, "지문", 1) + "</div>" : '<div class="ppass">' + bankBr(it.passage.text, it.passage.brackets) + "</div>";
+    o += '<div class="pkq-q"><div class="pq">' + bank(it.stem) + ' <span class="pex">(' + esc(ex) + " " + it.no + "번)</span></div>";
+    if (it.fig && it.fig.m === "bogi") o += figImgs(it.fig.f, "보기", 1, it.fig.w || 872);
+    else if (it.bogi && !(it.fig && it.fig.m === "ch")) { var m = /^<\s*([^<>]{1,12}?)\s*>\s*/.exec(plain(it.bogi)); o += '<div class="bogi">' + (m ? '<span class="bl">&lt; ' + esc(m[1]) + " &gt;</span>" + bankBr(it.bogi.slice(it.bogi.indexOf(">") + 1).replace(/^\s+/, ""), it.bogiBrackets) : bankBr(it.bogi, it.bogiBrackets)) + "</div>"; }
+    if (it.fig && it.fig.m === "ch") o += figImgs(it.fig.f, "선택지", 1, it.fig.w || 872);
+    if (!chInBox(it)) o += '<ol class="pch">' + [1, 2, 3, 4, 5].map(function (n) { return '<li><span class="cn">' + CIRC[n] + "</span><span>" + bank(it.choices[n - 1] || "") + "</span></li>"; }).join("") + "</ol>";
     if (ans) o += '<div class="pans">정답 ' + CIRC[it.answer] + "</div>";
-    return o + "</div>";
+    return o + "</div></div>";
+  }
+  /* v164: 그림 지문을 줄 사이 흰 곳에서 잘게 나눠(.pstrip) 글 지문처럼 쪽·단을 넘겨 이어 싣는다 — 그림 한 장이 통째로 다음 쪽으로 밀려 빈 쪽이 생기지 않게 */
+  var STRIP_CUTS = {};
+  function stripCuts(img) {
+    var W = img.naturalWidth, H = img.naturalHeight; if (!W || !H) return null;
+    var sc = Math.min(1, 600 / W), w = Math.round(W * sc), hh = Math.round(H * sc), d;
+    try { var c = document.createElement("canvas"); c.width = w; c.height = hh; var x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, w, hh); x.drawImage(img, 0, 0, w, hh); d = x.getImageData(0, 0, w, hh).data; } catch (e) { return null; }
+    var lim = Math.max(6, Math.round(w * 0.014)), cuts = [0], y, i, n, run = 0, o;   /* 상자 옆선쯤은 빈 줄로 본다 */
+    for (y = 0; y <= hh; y++) {
+      n = lim + 1;
+      if (y < hh) { n = 0; o = y * w * 4; for (i = 0; i < w && n <= lim; i++, o += 4) if (d[o] + d[o + 1] + d[o + 2] < 480) n++; }
+      if (n <= lim) run++;
+      else { if (run >= 4 && y - run > 0) cuts.push((y - run / 2) / hh); run = 0; }
+    }
+    cuts.push(1);
+    var min = 26 * sc * 1.4 / hh, out = [], a = 0;                 /* 너무 낮은 조각은 다음 조각과 합친다 */
+    for (i = 1; i < cuts.length; i++) if (cuts[i] - a >= min || i === cuts.length - 1) { out.push([a, cuts[i]]); a = cuts[i]; }
+    if (out.length > 1 && out[out.length - 1][1] - out[out.length - 1][0] < min) { o = out.pop(); out[out.length - 1][1] = o[1]; }
+    return { r: H / W, s: out };
+  }
+  /* 지문 그림(여러 장일 수 있음)을 조각으로 나눈 뒤 시험지처럼 두 단으로 놓는다. 한 띠(.pband)는 반 쪽 높이를 넘지 않게 하고 띠는 쪼개지 않는다
+     — 읽는 차례: 띠의 왼쪽 단 → 오른쪽 단 → 다음 띠. (CSS 다단은 쪽을 넘길 때 빈 쪽이 생겨 쓰지 않는다) */
+  function stripBands(box) {
+    var imgs = [].slice.call(box.children).filter(function (x) { return x.tagName === "IMG"; }); if (!imgs.length) return;
+    var strips = [], ok = true, T = 0;
+    imgs.forEach(function (img) {
+      var src = img.getAttribute("src"), k = STRIP_CUTS[src] || (STRIP_CUTS[src] = stripCuts(img)); if (!k) { ok = false; return; }
+      k.s.forEach(function (z) { var hgt = z[1] - z[0]; strips.push({ h: hgt * k.r, html: '<div class="pstrip" style="padding-top:' + (hgt * k.r * 100).toFixed(4) + '%"><img src="' + esc(src) + '" alt="" style="top:' + (-z[0] / hgt * 100).toFixed(4) + '%"></div>' }); T += hgt * k.r; });
+    });
+    if (!ok || strips.length < 2) return;
+    var MAXC = 1.45, nb = Math.max(1, Math.ceil(T / (2 * MAXC))), per = T / nb, html = "", i = 0, j;   /* 단 너비의 1.45배(약 125mm)까지 */
+    function cut(from, to) { var o = ""; for (var q = from; q < to; q++) o += strips[q].html; return o; }
+    for (var bn = 0; bn < nb && i < strips.length; bn++) {
+      var end = i, acc = 0;
+      while (end < strips.length && (bn === nb - 1 || end === i || acc + strips[end].h / 2 <= per)) { acc += strips[end].h; end++; }
+      var mid = i, c = 0; while (mid < end && c < acc / 2) { c += strips[mid].h; mid++; }
+      if (end - i > 1 && mid === end) mid = end - 1;
+      html += '<div class="pband"><div class="pcol">' + cut(i, mid) + '</div><div class="pcol">' + cut(mid, end) + "</div></div>";
+      i = end;
+    }
+    box.innerHTML = html;
+  }
+  /* 학습지 안 그림이 모두 뜬 뒤에 지문 그림을 나눈다(인쇄 직전에도 부른다) */
+  function paperImages(root) {
+    return Promise.all([].map.call(root.querySelectorAll("img"), function (im) {
+      return im.complete ? 0 : new Promise(function (res) { im.addEventListener("load", res); im.addEventListener("error", res); });
+    })).then(function () { [].forEach.call(root.querySelectorAll(".ppass.pfigs"), stripBands); });
   }
 
   /* ───────── 내 정보 ───────── */
