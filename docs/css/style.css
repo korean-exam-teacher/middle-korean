@@ -427,7 +427,21 @@ footer.foot { border-top: 1px solid var(--rule); color: var(--ink-3); font-size:
 .pc { border-collapse: collapse; width: 100%; margin-bottom: 6px; }
 .pc th, .pc td { border: 1px solid #999; padding: 4px 8px; vertical-align: top; text-align: left; }
 .pc th { width: 22%; background: #f3f3f3; font-family: var(--sans); }
-.pb, .pkq { break-inside: avoid; margin-bottom: 10px; }
+.pb, .pkq-q { break-inside: avoid; page-break-inside: avoid; }
+.pb, .pkq { margin-bottom: 12px; }
+/* v164: 단계 제목은 첫 지문·문항과 같은 쪽에. 지문은 쪽을 넘겨 이어 싣고, 문항(발문+보기+선지)만 쪼개지 않는다 */
+.ps h2, .ps h3 { break-after: avoid; page-break-after: avoid; }
+.ppass { orphans: 2; widows: 2; }
+.ppass.pfigs { border: 0; padding: 0; }
+.ppass.pfigs > img { display: block; width: 56%; margin: 0 auto; }
+.pband { display: flex; gap: 7mm; align-items: flex-start; break-inside: avoid; page-break-inside: avoid; }
+.pband + .pband { margin-top: 2.5mm; padding-top: 2.5mm; border-top: 1px dotted #999; }
+.pcol { flex: 1 1 0; min-width: 0; }
+.pstrip { position: relative; overflow: hidden; }
+.pstrip img { position: absolute; left: 0; width: 100%; max-width: none; }
+.pkq-q > img.fig { display: block; max-width: 100%; margin: 5px 0 6px; }
+.paper .bogi { font-size: inherit; line-height: inherit; margin: 5px 0 6px; padding: 6px 10px; }
+.paper .bogi .bl { font-size: .9em; }
 .pscene, .ppass { border: 1px solid #aaa; padding: 6px 10px; white-space: pre-wrap; margin: 4px 0; }
 .ppass img, .pkq img.fig { max-width: 100%; }
 .pimg { max-width: 60%; max-height: 70mm; display: block; margin: 4px auto; }
@@ -436,7 +450,10 @@ footer.foot { border-top: 1px solid var(--rule); color: var(--ink-3); font-size:
 .pq { font-weight: 700; margin-top: 6px; }
 .pex { font-weight: 400; font-size: 9pt; color: #555; }
 .pch { list-style: none; padding: 0 0 0 8px; margin: 4px 0; }
+.pch li { display: flex; gap: .35em; }   /* 둘째 줄부터는 번호 뒤 글자에 맞춰 내어 쓴다 */
+.pch .cn { flex: none; }
 .pguide { font-size: 9pt; color: #444; }
+.plines, .pc th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }   /* v164: '배경 그래픽'을 켜지 않아도 답 쓰는 줄이 인쇄되게 */
 .plines { background-image: linear-gradient(transparent calc(100% - 1px), #bbb calc(100% - 1px)); background-size: 100% 8mm; margin: 2px 0 6px; }
 .plines.l3 { height: 24mm; } .plines.l4 { height: 32mm; } .plines.l5 { height: 40mm; } .plines.l6 { height: 48mm; }
 .pans { font-family: var(--sans); font-size: 9pt; color: #1d5c3a; border-left: 3px solid #1d5c3a; padding-left: 6px; margin: 4px 0; }
