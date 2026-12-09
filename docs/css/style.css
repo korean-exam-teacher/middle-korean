@@ -687,3 +687,43 @@ details.kq.hp-exam > summary .st { display: none; }
 .cu-rel { border: 1px solid var(--line, #E7E7E4); border-radius: 8px; padding: 12px 14px; margin: 14px 0 18px; }
 .cu-rel > b { display: block; font-size: 14.5px; margin-bottom: 2px; }
 .cu-rel > span { display: block; margin-bottom: 8px; word-break: keep-all; }
+
+/* v182: 오늘의 5문항 · 내 진단 결과 */
+.td-home { margin: 8px 0 0; display: flex; gap: 18px; flex-wrap: wrap; font-size: 14px; }
+.td-home a { color: var(--brand, #2F4F7F); text-decoration: none; padding: 6px 0; }
+.td-home a:hover { text-decoration: underline; }
+.td-entry { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 16px 0 6px; }
+.td-card { display: block; position: relative; border: 1px solid var(--brand, #2F4F7F); border-radius: 10px; padding: 16px 18px; background: var(--surface, #fff); text-decoration: none; color: inherit; }
+.td-card:hover { background: #F4F6FA; }
+.td-card b { display: block; font-family: var(--serif, serif); font-size: 20px; font-weight: 500; margin-bottom: 4px; }
+.td-card > span { font-size: 13.5px; color: var(--text-sub, #62625E); line-height: 1.6; word-break: keep-all; }
+.td-card .td-cells { position: absolute; right: 16px; top: 18px; }
+.td-cells { display: inline-flex; gap: 4px; vertical-align: -2px; }
+.td-cells i { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--line, #D8D8D3); background: #fff; display: inline-block; }
+.td-cells i.o { background: var(--brand, #2F4F7F); border-color: var(--brand, #2F4F7F); }
+.td-cells i.x { border-color: #A23B2E; background: linear-gradient(45deg, transparent 44%, #A23B2E 44%, #A23B2E 56%, transparent 56%), #fff; }
+.td-cells.big i { width: 18px; height: 18px; }
+.td-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin: 10px 0 18px; padding: 14px 18px; border: 1px solid var(--line, #E7E7E4); border-radius: 10px; background: var(--surface, #fff); }
+.td-n { font-size: 15px; color: var(--text-sub, #62625E); } .td-n b { font-size: 22px; color: var(--text, #262625); }
+.td-sk { font-size: 14px; color: var(--text-sub, #62625E); } .td-sk b { color: var(--brand, #2F4F7F); font-size: 17px; }
+.td-week { display: flex; gap: 8px; margin-left: auto; font-size: 12px; color: var(--text-sub, #62625E); }
+.td-week > span { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.td-week i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--line, #D8D8D3); display: block; }
+.td-week .on i { background: var(--brand, #2F4F7F); border-color: var(--brand, #2F4F7F); }
+.td-week .now { color: var(--text, #262625); font-weight: 700; }
+.td-done { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.td-re { display: inline-block; margin-right: 6px; padding: 1px 7px; border: 1px solid var(--brand, #2F4F7F); border-radius: 999px; color: var(--brand, #2F4F7F); font-size: 12px; font-weight: 500; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.dg-stats .stat .v small { font-size: 18px; color: var(--text-sub, #62625E); }
+.dg-next { margin: 18px 0 6px; padding: 18px 20px; border: 1px solid var(--brand, #2F4F7F); border-radius: 10px; background: #F4F6FA; }
+.dg-next .dg-nl { font-size: 13px; color: var(--brand, #2F4F7F); margin: 0 0 2px; }
+.dg-next h2 { font-family: var(--serif, serif); font-size: 21px; font-weight: 500; margin: 0 0 6px; }
+.dg-next p { margin: 0 0 12px; line-height: 1.7; word-break: keep-all; }
+.dg-t td, .dg-t th { vertical-align: middle; white-space: nowrap; }
+.dg-c { display: flex; align-items: center; gap: 8px; }
+.dg-chip { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 13px; border: 1px solid var(--line, #D8D8D3); color: var(--text-sub, #62625E); background: #fff; }
+.dg-chip.good { border-color: var(--brand, #2F4F7F); color: var(--brand, #2F4F7F); }
+.dg-chip.weak { border-color: #A23B2E; color: #A23B2E; }
+.dg-chip.mid { color: var(--text, #262625); }
+.dg-key { margin-top: 10px; }
+@media (max-width: 700px) { .td-entry { grid-template-columns: 1fr; } .td-week { margin-left: 0; } .td-card .td-cells { position: static; display: flex; margin-top: 8px; } }
