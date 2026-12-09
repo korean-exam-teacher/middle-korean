@@ -261,7 +261,7 @@
       return '<a class="subj c-' + r.subject.school + '" href="' + link(r.std.code) + '"><span class="spine"></span><span class="in"><span class="kind">' + esc(r.subject.name) + " · " + esc(r.area.name) + '</span><h3 style="font-size:17px">' + esc(r.std.title) + "</h3>" + pips(r.std.code) + "</span></a>";
     }).join("") + "</div>";
     if (V89) {
-      html += '<h2 class="h2">중학교</h2><div class="grid g3">' + middleCards() + "</div>" + basicBanner() +
+      html += '<h2 class="h2">중학교</h2><div class="grid g3">' + middleCards() + "</div>" + basicBanner() + '<p class="td-home"><a href="#/basic/today">오늘의 5문항 풀기 →</a><a href="#/basic/me">내 진단 결과 →</a></p>' +
         '<h2 class="h2">고등학교</h2><div class="grid g3">' + highCards() + "</div>";
     } else K.SCHOOLS.forEach(function (sc) {
       html += '<h2 class="h2">' + esc(sc.name) + (V89 ? "" : " <small>" + esc(sc.note) + "</small>") + '</h2><div class="grid g3">' + K.SUBJECTS.filter(function (s) { return s.school === sc.id; }).map(subjCard).join("") + "</div>";
@@ -790,6 +790,7 @@
         progress.solved[it.key] = { ok: ok, n: n, t: Date.now() }; saveProgress(); if (wrOnId()) KFAV.put(WRNS, it.key, !ok, progress.solved[it.key].t);
         if (window.KMA) KMA.record("hak:" + it.key, ok, (isBasicKey(it.key) ? "기초학력" : it.hp ? "학력평가" : "평가원 기출") + (it.area ? "·" + it.area : ""), n);
         var res = d.querySelector("summary .res"); res.className = "res " + (ok ? "o" : "x"); res.textContent = ok ? "맞힘" : "틀림";
+        try { document.dispatchEvent(new CustomEvent("kq:graded", { detail: { key: it.key, ok: ok } })); } catch (e) {}   /* v182 */
       }
     }
     d._grade = function () { if (d._sel) grade(d._sel); };
@@ -932,15 +933,137 @@
       '<p class="cu-note">이 단원은 한국교육과정평가원 「고등학교 공통국어 학습지원교육자료집」 ' + u.no + "단원과 기초학력 진단-보정 시스템 보정 자료 ‘" + esc(u.a) + "’를 바탕으로 했습니다. 자료집의 활동지 전체는 선생님께 받을 수 있습니다.</p>" +
       '<div class="basic-next">' + (pv ? '<a class="btn line" href="#/basic/' + pv.id + '">← ' + pv.no + "단원</a>" : '<a class="btn line" href="#/basic">단원 목록</a>') + (nx ? '<a class="btn dark" href="#/basic/' + nx.id + '">' + nx.no + "단원 " + esc(nx.name) + " →</a>" : '<a class="btn dark" href="#/basic">단원 목록</a>') + "</div>";
   }
+  /* ───────── v182: 오늘의 5문항 · 내 진단 결과 ─────────
+     기초학력 영역의 1·2단계 문항만 쓴다(따라잡기 단원, 3단계 학력평가는 빼고 — 5분 안에 풀 수 있게).
+     기록은 이 기기의 학습 기록(progress.today)에 함께 둔다: set = 오늘 고른 문항, log = { 날짜: 맞힌 수 } */
+  function dayOf(t) { return new Date((t || Date.now()) + 9 * 3600000).toISOString().slice(0, 10); }   /* 한국 날짜 */
+  function basicStat(a, lv) {
+    var ks = a.sets[String(lv)] || [], done = 0, ok = 0, cells = [];
+    ks.forEach(function (k) { var s = progress.solved[k]; if (s) { done++; if (s.ok) ok++; } cells.push(s ? (s.ok ? "o" : "x") : ""); });
+    return { n: ks.length, done: done, ok: ok, cells: cells };
+  }
+  var TODAY_SLOTS = [["vocab"], ["fact", "infer"], ["spell", "sent"], ["lit", "speak", "write"], ["vocab", "fact", "infer", "spell", "sent", "lit", "speak", "write"]];
+  function todaySet() {
+    var B = window.BASIC, d = dayOf(), T0 = progress.today || (progress.today = {}), S = progress.solved || {};
+    if (T0.set && T0.set.d === d && T0.set.keys && T0.set.keys.length && T0.set.keys.every(function (k) { return B.items[k]; })) return T0.set;
+    var keys = [], re = {}, dn = Math.floor((Date.now() + 9 * 3600000) / 86400000);
+    function inArea(k) { var p = k.split(":"); return !!B.items[k] && (p[2] === "1" || p[2] === "2") && B.areas.some(function (a) { return a.id === p[1]; }); }
+    function fresh(aid) { var a = basicArea(aid), out = null; if (!a) return null; ["1", "2"].some(function (lv) { return (a.sets[lv] || []).some(function (k) { if (!S[k] && keys.indexOf(k) < 0) { out = k; return true; } return false; }); }); return out; }
+    /* ① 다시 만나기 — 틀린 채로 하루가 지난 문항, 오래된 것부터 2개까지 */
+    Object.keys(S).filter(function (k) { return inArea(k) && !S[k].ok && dayOf(S[k].t) < d; }).sort(function (a, b) { return (S[a].t || 0) - (S[b].t || 0); }).slice(0, 2).forEach(function (k) { keys.push(k); re[k] = 1; });
+    /* ② 새 문항 — 묶음마다 한 영역(날마다 돌아가며), 1단계부터 아직 안 푼 문항 */
+    TODAY_SLOTS.forEach(function (sl, si) {
+      if (keys.length >= 5) return;
+      var cand = [], usedA = keys.map(function (k) { return k.split(":")[1]; });
+      for (var i = 0; i < sl.length; i++) cand.push(sl[(dn + si + i) % sl.length]);
+      cand = cand.filter(function (x) { return usedA.indexOf(x) < 0; }).concat(cand.filter(function (x) { return usedA.indexOf(x) >= 0; }));   /* 오늘 아직 안 나온 영역을 먼저 */
+      for (var j = 0; j < cand.length; j++) { var k = fresh(cand[j]); if (k) { keys.push(k); return; } }
+    });
+    B.areas.forEach(function (a) { while (keys.length < 5) { var k = fresh(a.id); if (!k) break; keys.push(k); } });
+    /* ③ 새 문항이 떨어지면 가장 오래전에 푼 문항으로 복습 */
+    if (keys.length < 5) Object.keys(S).filter(function (k) { return inArea(k) && keys.indexOf(k) < 0; }).sort(function (a, b) { return (S[a].t || 0) - (S[b].t || 0); }).slice(0, 5 - keys.length).forEach(function (k) { keys.push(k); re[k] = 1; });
+    T0.set = { d: d, keys: keys.slice(0, 5), re: re };
+    if (!T() && user()) saveProgress();
+    return T0.set;
+  }
+  function todayState(set) {
+    var S = progress.solved || {}, done = 0, ok = 0, cells = [];
+    set.keys.forEach(function (k) { var s = S[k], on = s && dayOf(s.t) === set.d; if (on) { done++; if (s.ok) ok++; } cells.push(on ? (s.ok ? "o" : "x") : ""); });
+    return { n: set.keys.length, done: done, ok: ok, cells: cells };
+  }
+  function todayStreak() { var L = (progress.today || {}).log || {}, n = 0, t = Date.now(); if (L[dayOf(t)] == null) t -= 86400000; while (L[dayOf(t)] != null) { n++; t -= 86400000; } return n; }
+  function cellsHtml(cells, cls) { return '<span class="td-cells' + (cls ? " " + cls : "") + '" aria-hidden="true">' + cells.map(function (c) { return '<i class="' + c + '"></i>'; }).join("") + "</span>"; }
+  function todayWeek() {
+    var L = (progress.today || {}).log || {}, out = "", W = "일월화수목금토";
+    for (var i = 6; i >= 0; i--) { var t = Date.now() - i * 86400000, d = dayOf(t), wd = new Date(t + 9 * 3600000).getUTCDay(); out += '<span class="' + (L[d] != null ? "on" : "") + (i === 0 ? " now" : "") + '"><i></i>' + W.charAt(wd) + '<span class="sr-only">' + (L[d] != null ? " 풀었음" : " 안 풀었음") + "</span></span>"; }
+    return '<div class="td-week" aria-label="지난 7일">' + out + "</div>";
+  }
+  function todayEntry() {
+    if (T()) return '<div class="td-entry"><a class="td-card" href="#/basic/today"><b>오늘의 5문항</b><span>학생에게는 날마다 다섯 문제가 골라져 나옵니다. 틀린 문제는 며칠 뒤 다시 나옵니다. (미리 보기)</span></a>' +
+      '<a class="td-card" href="#/basic/me"><b>내 진단 결과</b><span>학생이 영역별로 얼마나 풀고 맞혔는지, 다음에 무엇을 하면 좋은지 보는 화면입니다. (미리 보기)</span></a></div>';
+    var st = todayState(todaySet()), sk = todayStreak(), D = basicDiag(), fin = D.filter(function (x) { return x.st !== "none" && x.st !== "ing"; }).length;
+    return '<div class="td-entry"><a class="td-card" href="#/basic/today"><b>오늘의 5문항</b><span>' + (st.done >= st.n ? "오늘 다섯 문제를 다 풀었습니다 · 맞힌 문제 " + st.ok + "개" : st.done ? "오늘 " + st.done + " / " + st.n + " · 이어서 풀기" : "하루 5분, 다섯 문제만 풉니다") + (sk > 1 ? " · 이어서 " + sk + "일째" : "") + "</span>" + cellsHtml(st.cells) + "</a>" +
+      '<a class="td-card" href="#/basic/me"><b>내 진단 결과</b><span>진단을 마친 영역 ' + fin + " / " + D.length + " · 약한 영역과 다음에 할 것 보기</span></a></div>";
+  }
+  function todayHead(set) {
+    var st = todayState(set), sk = todayStreak(), dd = set.d.split("-");
+    var msg = T() ? "교사용 보기에서는 풀어도 기록되지 않습니다. 학생에게 나오는 문항을 미리 봅니다." :
+      st.done >= st.n ? "오늘 다섯 문제를 다 풀었습니다. 맞힌 문제 " + st.ok + "개" + (st.ok < st.n ? " — 틀린 문제는 해설을 읽어 두세요. 며칠 뒤 다시 나옵니다." : " — 잘했습니다.") :
+      st.done ? "남은 문제 " + (st.n - st.done) + "개" : "하루 5분, 다섯 문제만 풉니다. 틀렸던 문제는 다음 날부터 다시 나옵니다.";
+    return '<p class="sub">' + Number(dd[1]) + "월 " + Number(dd[2]) + "일 · " + msg + "</p>" +
+      '<div class="td-bar"><span class="td-n"><b>' + st.done + "</b> / " + st.n + "</span>" + cellsHtml(st.cells, "big") + (sk ? '<span class="td-sk">이어서 <b>' + sk + "</b>일째</span>" : "") + todayWeek() + "</div>" +
+      (st.done >= st.n && !T() ? '<div class="td-done"><a class="btn dark" href="#/basic/me">내 진단 결과 보기</a><a class="btn line" href="#/wrong">오답 노트</a><a class="btn line" href="#/basic">영역별로 더 풀기</a></div>' : "");
+  }
+  function todayPaint() {
+    var hd = document.getElementById("tdHead"); if (!hd || !window.BASIC) return;
+    var T0 = progress.today || (progress.today = {}), set = todaySet(), st = todayState(set);
+    if (!T() && st.done >= st.n && st.n) { T0.log = T0.log || {}; if (T0.log[set.d] !== st.ok) { T0.log[set.d] = st.ok; var ds = Object.keys(T0.log).sort(); while (ds.length > 120) delete T0.log[ds.shift()]; saveProgress(); } }
+    hd.innerHTML = todayHead(set);
+  }
+  document.addEventListener("kq:graded", function () { todayPaint(); });
+  function viewBasicToday() {
+    document.title = "오늘의 5문항 · 국어의 모든 것";
+    var set = todaySet();
+    var list = set.keys.map(function (k) {
+      var it = basicItem(k); if (!it) return "";
+      return basicSummary(it).replace('class="kq hp-exam" open', 'class="kq with-p" open').replace('<span class="src">', '<span class="src">' + (set.re && set.re[k] ? '<b class="td-re">다시 만나기</b>' : ""));
+    }).join("");
+    h(shell("basic", '<main class="wrap"><div class="crumbs"><a href="#/">홈</a><i>›</i><a href="#/basic">기초학력 증진</a><i>›</i>오늘의 5문항</div><h1 class="title">오늘의 5문항</h1><div id="tdHead"></div>' +
+      (list ? '<div class="kq-list td-list">' + list + "</div>" : '<div class="fav-empty"><b>오늘 풀 문항을 고르지 못했습니다.</b>영역별 문제를 먼저 풀어 보세요.</div>') +
+      '<div class="basic-next"><a class="btn line" href="#/basic">기초학력 증진</a><a class="btn line" href="#/basic/me">내 진단 결과</a></div></main>'));
+    todayPaint();
+    $app.querySelectorAll(".kq").forEach(function (d) { openKq(d); d.addEventListener("toggle", function () { if (d.open) openKq(d); }); });
+  }
+  /* 진단: 영역마다 1단계 6문항 — 다 풀고 5개 이상 맞히면 탄탄(good), 4개면 조금 더(mid), 3개 이하면 보충(weak) */
+  function basicDiag() {
+    return (window.BASIC.areas || []).map(function (a) {
+      var s1 = basicStat(a, 1), s2 = basicStat(a, 2), s3 = basicStat(a, 3);
+      return { a: a, s: [s1, s2, s3], st: s1.done < s1.n ? (s1.done ? "ing" : "none") : s1.ok >= s1.n - 1 ? "good" : s1.ok >= s1.n - 2 ? "mid" : "weak" };
+    });
+  }
+  var DG_LAB = { none: "아직 안 풀었어요", ing: "진단하는 중", good: "탄탄해요", mid: "조금 더", weak: "보충이 필요해요" };
+  function basicNext(D) {
+    var todo = D.filter(function (x) { return x.st === "none" || x.st === "ing"; });
+    if (todo.length) return { t: "먼저 진단을 마치세요", d: "‘" + todo[0].a.name + "’ 1단계 " + (todo[0].s[0].n - todo[0].s[0].done) + "문제가 남았습니다. 영역마다 1단계를 다 풀어야 어디가 약한지 알 수 있습니다." + (todo.length > 1 ? " (진단이 남은 영역 " + todo.length + "개)" : ""), b: [["#/basic/" + todo[0].a.id + "/1", todo[0].a.name + " 1단계 풀기", 1]] };
+    var ord = D.filter(function (x) { return x.st === "weak"; }).sort(function (x, y) { return x.s[0].ok - y.s[0].ok; }).concat(D.filter(function (x) { return x.st === "mid"; }));
+    var w = ord.filter(function (x) { return x.s[1].done < x.s[1].n; })[0];
+    if (w) return { t: "‘" + w.a.name + "’부터 보충하세요", d: "1단계에서 " + w.s[0].n + "문제 가운데 " + w.s[0].ok + "문제를 맞혔습니다. 틀린 문제의 해설을 다시 읽고 2단계를 풀어 보세요." + (AREA_CU[w.a.id] ? " 개념이 흐릿하면 이어진 ‘공통국어 따라잡기’ 단원의 개념 정리부터 읽습니다." : ""),
+      b: [["#/basic/" + w.a.id + "/2", w.a.name + " 2단계 풀기", 1], ["#/wrong", "오답 노트"]], cu: AREA_CU[w.a.id] };
+    var n2 = D.filter(function (x) { return x.s[1].done < x.s[1].n; })[0];
+    if (n2) return { t: "2단계로 올라가세요", d: "1단계 진단을 모두 마쳤습니다. ‘" + n2.a.name + "’ 2단계를 풀어 보세요.", b: [["#/basic/" + n2.a.id + "/2", n2.a.name + " 2단계 풀기", 1]] };
+    var n3 = D.filter(function (x) { return x.s[2].done < x.s[2].n; })[0];
+    if (n3) return { t: "실전 기출로 확인하세요", d: "1·2단계를 모두 풀었습니다. ‘" + n3.a.name + "’ 3단계 학력평가 문항으로 실제 시험에서도 풀리는지 확인합니다.", b: [["#/basic/" + n3.a.id + "/3", n3.a.name + " 3단계 풀기", 1]] };
+    return { t: "모든 단계를 풀었습니다", d: "틀린 문제는 오답 노트에서 다시 풀고, ‘공통국어 따라잡기’ 단원으로 넘어가세요.", b: [["#/wrong", "오답 노트", 1], ["#/basic", "공통국어 따라잡기"]] };
+  }
+  function viewBasicMe() {
+    document.title = "내 진단 결과 · 국어의 모든 것";
+    var D = basicDiag(), nx = basicNext(D), sk = todayStreak(), cnt = { good: 0, mid: 0, weak: 0, fin: 0 };
+    D.forEach(function (x) { if (cnt[x.st] != null) { cnt[x.st]++; cnt.fin++; } });
+    var cell = function (s) { return '<td><div class="dg-c">' + cellsHtml(s.cells) + '<span class="small">' + (s.done ? s.ok + " / " + s.n : "–") + "</span></div></td>"; };
+    var html = '<main class="wrap"><div class="crumbs"><a href="#/">홈</a><i>›</i><a href="#/basic">기초학력 증진</a><i>›</i>내 진단 결과</div><h1 class="title">내 진단 결과</h1>' +
+      '<p class="sub">' + (T() ? "교사용 보기에서는 풀이가 기록되지 않아 빈 화면으로 보입니다. 학생에게는 자기 기록이 보입니다." : "영역마다 1단계 여섯 문제로 진단합니다. 다섯 개 이상 맞히면 ‘탄탄’, 세 개 이하이면 ‘보충’입니다.") + "</p>" +
+      '<div class="grid g4 dg-stats"><div class="stat"><div class="v">' + cnt.fin + ' <small>/ ' + D.length + '</small></div><div class="l">진단을 마친 영역</div></div><div class="stat"><div class="v">' + cnt.good + '</div><div class="l">탄탄한 영역</div></div><div class="stat"><div class="v">' + cnt.weak + '</div><div class="l">보충이 필요한 영역</div></div><div class="stat"><div class="v">' + sk + ' <small>일</small></div><div class="l">오늘의 5문항 이어서</div></div></div>' +
+      '<section class="dg-next"><p class="dg-nl">다음에 할 것</p><h2>' + esc(nx.t) + "</h2><p>" + esc(nx.d) + '</p><div class="cu-go">' + nx.b.map(function (b) { return '<a class="btn ' + (b[2] ? "dark" : "line") + '" href="' + b[0] + '">' + esc(b[1]) + "</a>"; }).join("") + (nx.cu && window.BASIC.units ? cuLinkBtns(nx.cu) : "") + "</div></section>" +
+      '<h2 class="h2">영역별 결과</h2><div class="scroll"><table class="tbl dg-t"><thead><tr><th>영역</th><th>진단</th><th>1단계</th><th>2단계</th><th>3단계</th><th></th></tr></thead><tbody>' +
+      D.map(function (x) {
+        var lv = x.s[0].done < x.s[0].n ? 1 : x.s[1].done < x.s[1].n ? 2 : 3;
+        return '<tr><td><a href="#/basic/' + x.a.id + '/1"><b>' + esc(x.a.name) + '</b></a></td><td><span class="dg-chip ' + x.st + '">' + DG_LAB[x.st] + "</span></td>" + cell(x.s[0]) + cell(x.s[1]) + cell(x.s[2]) + '<td><a class="btn sm line" href="#/basic/' + x.a.id + "/" + lv + '">' + lv + "단계 풀기</a></td></tr>";
+      }).join("") + '</tbody></table></div><p class="muted small dg-key">' + cellsHtml(["o"]) + " 맞힘 " + cellsHtml(["x"]) + " 틀림 " + cellsHtml([""]) + " 아직 안 풂 · 기록은 이 기기에 저장됩니다.</p>" +
+      '<div class="basic-next"><a class="btn line" href="#/basic">기초학력 증진</a><a class="btn dark" href="#/basic/today">오늘의 5문항 →</a></div></main>';
+    h(shell("basic", html));
+  }
   function viewBasic(aid, lv) {
     document.title = "기초학력 증진 · 국어의 모든 것";
     h(shell("basic", '<main class="wrap"><div class="loading">불러오는 중…</div></main>'));
     loadBasic().then(function () {
+      if (aid === "today") return viewBasicToday();
+      if (aid === "me") return viewBasicMe();
       var B = window.BASIC, a = aid ? basicArea(aid) : null;
       var crumbs = '<div class="crumbs"><a href="#/">홈</a><i>›</i>' + (a ? '<a href="#/basic">기초학력 증진</a><i>›</i>' + esc(a.name) : "기초학력 증진") + "</div>";
       if (!a) {
         var html = '<main class="wrap">' + crumbs + '<h1 class="title">기초학력 증진</h1>' +
           '<p class="sub">국어의 기초가 부족한 학생을 위한 문제입니다. 영역마다 세 단계로, 쉬운 것부터 차근차근 올라갑니다.</p>' +
+          todayEntry() +
           (B.units && B.units.length ? basicFlow() : "") +
           '<div class="basic-lv">' + B.levels.map(function (l) { return '<div><b>' + esc(l.name) + " · " + esc(l.title) + "</b><span>" + esc(l.desc) + "</span></div>"; }).join("") + "</div>" +
           '<div class="grid ' + (B.areas.length > 6 ? "g4" : "g3") + '">' + B.areas.map(basicCard).join("") + "</div>" +
@@ -2439,7 +2562,7 @@
   function loadUser() {
     return Auth.loadProgress().then(function (p) {
       p = p || {};
-      progress = { done: p.done || {}, recent: p.recent || [], solved: p.solved || {} };
+      progress = { done: p.done || {}, recent: p.recent || [], solved: p.solved || {}, today: p.today || {} };   /* v182: today = 오늘의 5문항(고른 문항·마친 날) */
       wrSync();
     });
   }
