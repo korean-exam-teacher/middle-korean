@@ -863,7 +863,7 @@
   /* ───────── 기초학력 증진 (#/basic, #/basic/<영역>/<단계>) — data/basic.js ───────── */
   var basicP = null;
   function loadBasic() {
-    if (!basicP) basicP = new Promise(function (res, rej) { if (window.BASIC) return res(); var x = document.createElement("script"); x.src = "data/basic.js?v=97"; x.onload = res; x.onerror = function () { rej(new Error("기초학력 자료를 불러오지 못했습니다.")); }; document.body.appendChild(x); })
+    if (!basicP) basicP = new Promise(function (res, rej) { if (window.BASIC) return res(); var x = document.createElement("script"); x.src = "data/basic.js?v=181"; x.onload = res; x.onerror = function () { rej(new Error("기초학력 자료를 불러오지 못했습니다.")); }; document.body.appendChild(x); })
       /* v178: 공통국어 따라잡기(data/basic-cu.js) — 단원을 BASIC.units 로, 문항·지문은 BASIC 에 함께 넣는다(못 받아도 기존 영역은 그대로 쓴다) */
       .then(function () { return new Promise(function (res) { if (window.BASIC_CU) return res(); var x = document.createElement("script"); x.src = "data/basic-cu.js?v=178"; x.onload = res; x.onerror = res; document.body.appendChild(x); }); })
       .then(function () { var B = window.BASIC, C = window.BASIC_CU; if (!C || B.units) return;
@@ -891,7 +891,7 @@
       (!T() ? '<div class="bar"><i style="width:' + Math.round(ok / Math.max(1, n) * 100) + '%"></i></div>' : "") + "</span></a>";
   }
   function basicBanner() {
-    return '<a class="basic-banner" href="#/basic"><span class="bb-t">기초학력 증진</span><span class="bb-d">어휘 · 맞춤법 · 문장과 문법 · 사실적 읽기 · 추론적 읽기 · 문학 — 1단계부터 차근차근 · 공통국어 따라잡기 12단원</span><span class="bb-go">들어가기 →</span></a>';
+    return '<a class="basic-banner" href="#/basic"><span class="bb-t">기초학력 증진</span><span class="bb-d">어휘 · 맞춤법 · 문장과 문법 · 읽기 · 문학 · 화법 · 작문 — 1단계부터 차근차근 · 공통국어 따라잡기 12단원</span><span class="bb-go">들어가기 →</span></a>';
   }
   /* v178: 공통국어 따라잡기 — 단원 카드, 단원 머리(알아두기·개념 정리), 단원 꼬리(이어 공부하기·출처·앞뒤 단원) */
   function cuCard(u) {
@@ -900,7 +900,7 @@
       (!T() ? '<div class="bar"><i style="width:' + Math.round(ok / Math.max(1, ks.length) * 100) + '%"></i></div>' : "") + "</span></a>";
   }
   /* v179: 기초 영역 ↔ 공통국어 따라잡기 단원 대응(영역 화면·단원 화면·성취기준 학습 화면에서 서로 잇는다) */
-  var AREA_CU = { vocab: [3, 1], spell: [11, 5], sent: [11, 4], fact: [3, 9, 10], infer: [9, 10, 12], lit: [6, 7] };
+  var AREA_CU = { vocab: [3, 1], spell: [11, 5], sent: [11, 4], fact: [3, 9, 10], infer: [9, 10, 12], lit: [6, 7], speak: [1, 2, 8], write: [4, 9] };   /* v181: 화법·작문 영역 */
   function cuByNo(n) { return (window.BASIC.units || []).filter(function (u) { return u.no === n; })[0]; }
   function cuLinkBtns(nos) { return nos.map(cuByNo).filter(Boolean).map(function (u) { return '<a class="btn sm line" href="#/basic/' + u.id + '">' + u.no + "단원 " + esc(u.name) + "</a>"; }).join(""); }
   function areaOfCu(n) { return (window.BASIC.areas || []).filter(function (a) { return (AREA_CU[a.id] || []).indexOf(n) >= 0; }); }
@@ -943,7 +943,7 @@
           '<p class="sub">국어의 기초가 부족한 학생을 위한 문제입니다. 영역마다 세 단계로, 쉬운 것부터 차근차근 올라갑니다.</p>' +
           (B.units && B.units.length ? basicFlow() : "") +
           '<div class="basic-lv">' + B.levels.map(function (l) { return '<div><b>' + esc(l.name) + " · " + esc(l.title) + "</b><span>" + esc(l.desc) + "</span></div>"; }).join("") + "</div>" +
-          '<div class="grid g3">' + B.areas.map(basicCard).join("") + "</div>" +
+          '<div class="grid ' + (B.areas.length > 6 ? "g4" : "g3") + '">' + B.areas.map(basicCard).join("") + "</div>" +
           (B.units && B.units.length ? '<h2 class="cu-h" id="cu">공통국어 따라잡기</h2><p class="sub">고등학교 공통국어에서 꼭 알아야 할 열두 단원을 ‘알아두기 → 개념 정리 → 확인 문제’ 차례로 따라갑니다. 한국교육과정평가원 「고등학교 공통국어 학습지원교육자료집」의 단원 체계를 따랐습니다.</p>' +
             '<div class="grid g3">' + B.units.map(cuCard).join("") + "</div>" : "") + "</main>";
         return h(shell("basic", html));
