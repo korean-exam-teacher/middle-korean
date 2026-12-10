@@ -588,12 +588,14 @@
     });
     return out;
   }
-  var trSeq = 0;
+  var trSeq = 0, TROP = false;
   function trBox() {
     var box = document.getElementById("trBox"), L = tray(), my = ++trSeq; if (!box) return;
-    box.innerHTML = '<div class="tr-h"><b>담은 자료</b>' + (L.length ? '<button type="button" class="btn sm text" data-trx="all">비우기</button>' : "") + "</div>" +
+    box.classList.toggle("open", TROP);
+    box.innerHTML = '<div class="tr-h"><b>담은 자료' + (L.length ? " " + L.length : "") + '</b><button type="button" class="btn sm line tr-op" aria-expanded="' + TROP + '">' + (TROP ? "접기" : "펼치기") + "</button>" + (L.length ? '<button type="button" class="btn sm text" data-trx="all">비우기</button>' : "") + "</div>" +
       (L.length ? '<ol class="tr-l">' + L.map(function (x, i) { return '<li><span class="tr-t">' + esc(x.t) + '</span><small data-trc="' + i + '"></small><button type="button" data-trx="up" data-i="' + i + '" aria-label="위로"' + (i ? "" : " disabled") + '>↑</button><button type="button" data-trx="dn" data-i="' + i + '" aria-label="아래로"' + (i < L.length - 1 ? "" : " disabled") + '>↓</button><button type="button" data-trx="rm" data-i="' + i + '" aria-label="빼기">✕</button></li>'; }).join("") + "</ol>" : '<p class="muted">왼쪽에서 자료를 고르세요.</p>') +
       '' + gdSendHtml() + '<button type="button" class="btn dark tr-go" id="trGo" disabled>과제로 내기</button><p class="small tr-m" id="trM" role="status"></p>';
+    box.querySelector(".tr-op").onclick = function () { TROP = !TROP; trBox(); };
     box.querySelectorAll("[data-trx]").forEach(function (b) {
       b.onclick = function () { var i = Number(b.dataset.i), x = b.dataset.trx; if (x === "all") TR = []; else if (x === "rm") TR.splice(i, 1); else { var j = x === "up" ? i - 1 : i + 1, v = TR[i]; TR[i] = TR[j]; TR[j] = v; } trSave(); };
     });
@@ -606,7 +608,7 @@
       go.disabled = bad || !all.length || all.length > ASG_MAX;
       m.textContent = bad ? "불러오지 못한 자료가 있습니다. 빼거나 새로 고쳐 주세요." : !all.length ? "담은 자료에 문항이 없습니다." : all.length > ASG_MAX ? "모두 " + all.length + "문항입니다. " + ASG_MAX + "문항까지 낼 수 있으니 자료를 줄여 주세요." : "모두 " + all.length + "문항";
       m.classList.toggle("over", bad || all.length > ASG_MAX);
-      go.onclick = function () { if (gdTo()) return gdSend(all, go); asgGo(all, "담은 자료", { title: trTitle() }); };
+      go.onclick = function () { if (gdTo() || gdDirect()) return gdSend(all, go); asgGo(all, "담은 자료", { title: trTitle() }); };
     });
   }
   function viewAssign(tab, sub) {
@@ -2808,6 +2810,8 @@
   function gdLab(ph, b) { return "공통국어" + b + " " + GD[ph][0]; }
   function gdRows(ph, b) { var n = gdName(ph, b); return MAS_T.rows.filter(function (r) { return masClsOf(r.sum && r.sum.cls).indexOf(n) >= 0; }).sort(function (a, c) { return String(a.name || a.id).localeCompare(String(c.name || c.id), "ko"); }); }
   function gdAsg(ph, b) { var n = gdName(ph, b); return (MAS_T.asg || []).filter(function (a) { return a.cls === n; }); }
+  function gdLate(a, d) { return !!(d && a.due && dayOf(d.at) > a.due); }
+  function gdMin(a) { return a.mode === "exam" && a.min > 0 ? a.min : 0; }
   function gdDay(t) { var d = new Date(t || 0); return d.getMonth() + 1 + "." + d.getDate() + "."; }
   function gdBar(p) { return p == null ? '<span class="muted">–</span>' : '<span class="mas-bar"><i style="width:' + p + '%"></i></span> ' + p + "%"; }
   function gdStu(r, asg) {   /* 학생 한 명: 제출 과제 수, 진도율(문항), 점수 */
@@ -2837,15 +2841,15 @@
       x += '<div class="scroll"><table class="tbl dg-t mas-st gd-t"><thead><tr><th>학생</th><th>진도율</th><th>과제</th><th class="n">과제 정답률</th><th>어려운 개념</th></tr></thead><tbody>' + S.map(function (s) {
         var id = s.r.id, wk = Object.keys(s.cs).filter(function (c) { return masSt(s.cs[c][0], s.cs[c][1]) === "weak"; }), op = !!GDOPEN[id];
         return '<tr class="mas-row' + (op ? " on" : "") + '" data-gd="' + esc(id) + '"><td><button type="button" class="gd-nm" aria-expanded="' + op + '">' + esc(s.r.name || id) + '</button> <span class="muted small">' + esc(id) + "</span></td><td>" + gdBar(s.prog) + "</td><td>" +
-          (asg.length ? '<span class="gd-dots">' + asg.map(function (a, i) { var d = s.r.sub && s.r.sub[a.id], late = !d && a.due && a.due < now; return '<i class="' + (d ? "o" : late ? "x" : "") + '" title="' + esc((a.title || "") + (d ? " · 냄" : late ? " · 마감 지남" : " · 아직")) + '">' + (i + 1) + "</i>"; }).join("") + "</span> " + s.done.length + " / " + asg.length : '<span class="muted">–</span>') +
+          (asg.length ? '<span class="gd-dots">' + asg.map(function (a, i) { var d = s.r.sub && s.r.sub[a.id], late = !d && a.due && a.due < now; return '<i class="' + (d ? "o" : late ? "x" : "") + '" title="' + esc((a.title || "") + (d ? (gdLate(a, d) ? " · 늦게 냄" : " · 냄") : late ? " · 기한 지남" : " · 아직")) + '">' + (i + 1) + "</i>"; }).join("") + "</span> " + s.done.length + " / " + asg.length : '<span class="muted">–</span>') +
           '</td><td class="n">' + (s.acc == null ? "–" : s.acc + "%") + '</td><td class="small' + (wk.length ? "" : " gd-0") + '">' + (wk.length ? wk.slice(0, 3).map(function (c) { return esc(MASX.C[c].name); }).join(", ") + (wk.length > 3 ? " 외 " + (wk.length - 3) + "개" : "") : "–") + "</td></tr>" +
           '<tr class="mas-det" data-gdd="' + esc(id) + '"' + (op ? "" : " hidden") + '><td colspan="5">' + gdDetail(s, asg, now) + "</td></tr>";
       }).join("") + "</tbody></table></div>";
     }
-    x += '<div class="sp-h"><h2 class="cu-h2">낸 과제</h2><span class="sp"></span>' + (asg.length ? '<a class="btn sm line" href="/suneung-korean/teacher.html#asg">과제 관리</a>' : "") + "</div>" + (asg.length ? '<div class="scroll"><table class="tbl dg-t"><thead><tr><th class="n">번호</th><th>과제</th><th class="n">문항</th><th>낸 날</th><th>마감</th><th class="n">제출</th><th class="n">정답률</th></tr></thead><tbody>' +
+    x += '<div class="sp-h"><h2 class="cu-h2">낸 과제</h2><span class="sp"></span>' + (asg.length ? '<a class="btn sm line" href="/suneung-korean/teacher.html#asg">과제 관리</a>' : "") + "</div>" + (asg.length ? '<div class="scroll"><table class="tbl dg-t"><thead><tr><th class="n">번호</th><th>과제</th><th class="n">문항</th><th>낸 날</th><th>기한</th><th class="n">제한 시간</th><th class="n">제출</th><th class="n">정답률</th></tr></thead><tbody>' +
       asg.map(function (a, i) {
         var sb = S.map(function (s) { return s.r.sub && s.r.sub[a.id]; }).filter(Boolean), sc = 0, n = 0; sb.forEach(function (y) { sc += y.sc || 0; n += y.n || 0; });
-        return '<tr><td class="n">' + (i + 1) + "</td><td><b>" + esc(a.title || "") + '</b></td><td class="n">' + (a.items || []).length + "</td><td>" + gdDay(a.created) + "</td><td>" + (a.due ? gdDay(a.due) : "–") + '</td><td class="n">' + sb.length + " / " + S.length + '</td><td class="n">' + (n ? Math.round(sc / n * 100) + "%" : "–") + "</td></tr>";
+        return '<tr><td class="n">' + (i + 1) + "</td><td><b>" + esc(a.title || "") + '</b></td><td class="n">' + (a.items || []).length + "</td><td>" + gdDay(a.created) + "</td><td>" + (a.due ? gdDay(a.due) : "–") + '</td><td class="n">' + (gdMin(a) ? gdMin(a) + "분" : "–") + '</td><td class="n">' + sb.length + " / " + S.length + '</td><td class="n">' + (n ? Math.round(sc / n * 100) + "%" : "–") + "</td></tr>";
       }).join("") + "</tbody></table></div>" : masNone("아직 낸 과제가 없습니다.")) +
       '<div class="basic-next"><button type="button" class="btn line" id="gdRe">새로 불러오기</button>' + (S.length ? '<button type="button" class="btn line" id="gdCsv">지도 기록 받기(CSV)</button>' : "") + "</div>";
     box.innerHTML = x;
@@ -2866,7 +2870,7 @@
     return (asg.length ? '<ul class="gd-al">' + asg.map(function (a, i) {
       var d = r.sub && r.sub[a.id], late = !d && a.due && a.due < now, an = (d && d.ans) || {}, key = a.key || {};
       var bad = d ? (a.items || []).filter(function (x) { return x.nc && key[x.k] && +an[x.k] !== key[x.k]; }) : [], wr = d ? (a.items || []).filter(function (x) { return !x.nc; }) : [];
-      return "<li><p><b>" + (i + 1) + ". " + esc(a.title || "") + "</b> " + (d ? '<span class="dg-chip good">냄</span> ' + gdDay(d.at) + (d.n ? " · " + d.n + "문항 중 " + d.sc + "개 맞힘" : "") : '<span class="dg-chip ' + (late ? "weak" : "") + '">' + (late ? "마감 지남" : "아직") + "</span>") + "</p>" +
+      return "<li><p><b>" + (i + 1) + ". " + esc(a.title || "") + "</b> " + (d ? '<span class="dg-chip ' + (gdLate(a, d) ? "mid\">늦게 냄" : "good\">냄") + "</span> " + gdDay(d.at) + (gdMin(a) && d.dur ? " · " + Math.max(1, Math.round(d.dur / 60000)) + "분 걸림" : "") + (d.n ? " · " + d.n + "문항 중 " + d.sc + "개 맞힘" : "") : '<span class="dg-chip ' + (late ? "weak" : "") + '">' + (late ? "기한 지남" : "아직") + "</span>") + "</p>" +
         (bad.length ? '<p class="small">틀린 문항: ' + bad.map(function (x) { return esc(gdItem(x)) + (an[x.k] ? " (고른 답 " + (CIRC[+an[x.k]] || "") + ")" : " (답 없음)"); }).join(", ") + "</p>" : "") +
         (wr.length ? '<div class="gd-wr">' + wr.map(function (x) { return "<p><small>" + esc(gdItem(x)) + "</small>" + (String(an[x.k] || "").trim() ? esc(an[x.k]) : '<span class="muted">쓰지 않음</span>') + "</p>"; }).join("") + "</div>" : "") + "</li>";
     }).join("") + "</ul>" : "") + (cs.length ? '<div class="mas-chips">' + cs.map(function (c) { var x = s.cs[c]; return '<span class="mas-cchip ' + masSt(x[0], x[1]) + '">' + esc(MASX.C[c].name) + " <small>" + x[1] + "/" + x[0] + "</small></span>"; }).join("") + "</div>" : asg.length ? "" : '<span class="muted small">아직 푼 문항이 없습니다.</span>');
@@ -2901,8 +2905,8 @@
     });
   }
   function gdCsv(ph, b, S, asg) {
-    var L = [["학생", "아이디", "지도", "과제", "낸 날", "마감", "제출일", "문항", "맞힌 문항", "채점 문항", "진도율(%)"]];
-    S.forEach(function (s) { (asg.length ? asg : [null]).forEach(function (a) { var d = a && s.r.sub && s.r.sub[a.id]; L.push([s.r.name || "", s.r.id, gdLab(ph, b), a ? a.title || "" : "", a ? dayOf(a.created) : "", a ? a.due || "" : "", d ? dayOf(d.at) : "", a ? (a.items || []).length : "", d ? d.sc : "", d ? d.n : "", s.prog == null ? "" : s.prog]); }); });
+    var L = [["학생", "아이디", "지도", "과제", "낸 날", "기한", "제한 시간(분)", "제출일", "늦게 냄", "걸린 시간(분)", "문항", "맞힌 문항", "채점 문항", "진도율(%)"]];
+    S.forEach(function (s) { (asg.length ? asg : [null]).forEach(function (a) { var d = a && s.r.sub && s.r.sub[a.id]; L.push([s.r.name || "", s.r.id, gdLab(ph, b), a ? a.title || "" : "", a ? dayOf(a.created) : "", a ? a.due || "" : "", a ? gdMin(a) || "" : "", d ? dayOf(d.at) : "", d && gdLate(a, d) ? "늦음" : "", d && gdMin(a) && d.dur ? Math.max(1, Math.round(d.dur / 60000)) : "", a ? (a.items || []).length : "", d ? d.sc : "", d ? d.n : "", s.prog == null ? "" : s.prog]); }); });
     masCsvSave(L, gdLab(ph, b) + "_" + dayOf());
   }
   function masCsvSave(L, name) {
@@ -2911,23 +2915,48 @@
   }
   /* 과제 만들기 화면: 받는 사람이 지도 대상 학생일 때 — 제목·마감을 그 자리에서 적고 바로 낸다 */
   function gdTo() { var p = GDT.split("|"); return GD[p[0]] && masIsT() ? { ph: p[0], b: Number(p[1]) === 2 ? 2 : 1 } : null; }
+  /* v189: 내는 칸 — 받는 학생·제목·기한·제한 시간. 수능·공무원 과제와 같은 자리(asg.due, mode:"exam"+min)에 적는다.
+     제한 시간: 학생이 시작을 누른 때부터 흐르고, 끝나면 그때까지의 답이 저절로 제출된다. 기한: 지나도 낼 수 있고 선생님 화면에 ‘늦게 냄’으로 보인다 */
+  var GDCL = null;
+  function gdDirect() { return !!(window.KMA && KMA.call && masIsT()); }
   function gdSendHtml() {
-    var g = gdTo(); if (!g) return "";
-    return '<div class="gd-to"><p><b>' + gdLab(g.ph, g.b) + '</b> <span id="gdWho">대상 학생을 불러오는 중…</span><button type="button" id="gdOff" aria-label="지도 과제 취소">✕</button></p>' +
-      '<label>제목<input class="input" id="gdTi" maxlength="60" value="' + esc(GDF.t == null ? trTitle() || "국어 과제 " + gdDay(Date.now()) : GDF.t) + '"></label><label>마감일<input class="input" type="date" id="gdDu" value="' + esc(GDF.d || "") + '"></label></div>';
+    var g = gdTo(); if (!g && (!tray().length || !gdDirect())) return "";
+    return '<div class="gd-to">' + (g ? '<p><b>' + gdLab(g.ph, g.b) + '</b> <span id="gdWho">대상 학생을 불러오는 중…</span><button type="button" id="gdOff" aria-label="지도 과제 취소">✕</button></p>' :
+      '<label>학급<select class="input" id="gdCl"><option value="">불러오는 중…</option></select></label>') +
+      '<label>제목<input class="input" id="gdTi" maxlength="60" value="' + esc(GDF.t == null ? trTitle() || "국어 과제 " + gdDay(Date.now()) : GDF.t) + '"></label>' +
+      '<label>기한<input class="input" type="date" id="gdDu" min="' + dayOf() + '" value="' + esc(GDF.d || "") + '"></label>' +
+      '<label>제한 시간<input class="input gd-min" type="number" inputmode="numeric" id="gdMn" min="1" max="300" step="1" placeholder="없음" value="' + esc(GDF.m || "") + '">분</label>' +
+      '<label>안내 말<input class="input" id="gdMs" maxlength="400" placeholder="없음" value="' + esc(GDF.g || "") + '"></label></div>';
   }
   function gdSendBind(go) {
-    var g = gdTo(); if (!g) return; var R = null;
-    document.getElementById("gdTi").oninput = function () { GDF.t = this.value; }; document.getElementById("gdDu").oninput = function () { GDF.d = this.value; };
-    document.getElementById("gdOff").onclick = function () { gdSet(""); trBox(); };
-    masTLoad().then(function () { R = gdRows(g.ph, g.b); var w = document.getElementById("gdWho"); if (w) w.textContent = R.length ? R.length + "명 · " + R.slice(0, 5).map(function (r) { return r.name || r.id; }).join(", ") + (R.length > 5 ? " 외" : "") : "대상 학생이 없습니다."; if (R.length) go.textContent = R.length + "명에게 과제 내기"; else go.hidden = true; }).catch(function (e) { var w = document.getElementById("gdWho"); if (w) w.textContent = e.message; go.hidden = true; });
+    var g = gdTo(), el = function (x) { return document.getElementById(x); }; if (!el("gdTi")) return;
+    [["gdTi", "t"], ["gdDu", "d"], ["gdMn", "m"], ["gdMs", "g"]].forEach(function (x) { el(x[0]).oninput = function () { GDF[x[1]] = this.value; }; });
+    if (!g) {
+      GDCL = GDCL || KMA.call("teacherPing", []).then(function (r) { if (!r || !r.ok) throw new Error((r && r.msg) || "선생님 아이디로 들어가야 합니다."); return KMA.call("teacherClasses", [KMA.teacher() || "fb"]); }).then(function (r) { if (!r || !r.ok) throw new Error("학급을 불러오지 못했습니다."); return r; });
+      GDCL.then(function (r) {
+        var c = el("gdCl"), l = (r.list || []).filter(function (n) { return !GDRE.test(n); }); if (!c) return;
+        c.innerHTML = (r.admin ? '<option value="">모든 학생</option>' : l.length ? "" : '<option value="">학급이 없습니다</option>') + l.map(function (n) { return "<option" + (n === GDF.c ? " selected" : "") + ">" + esc(n) + "</option>"; }).join("");
+        if (!r.admin && !l.length) go.hidden = true;
+        GDF.c = c.value; c.onchange = function () { GDF.c = c.value; };
+      }).catch(function (e) { GDCL = null; var c = el("gdCl"); if (c) c.innerHTML = '<option value="">' + esc(e.message) + "</option>"; go.hidden = true; });
+      return;
+    }
+    el("gdOff").onclick = function () { gdSet(""); trBox(); };
+    masTLoad().then(function () { var R = gdRows(g.ph, g.b), w = el("gdWho"); if (w) w.textContent = R.length ? R.length + "명 · " + R.slice(0, 5).map(function (r) { return r.name || r.id; }).join(", ") + (R.length > 5 ? " 외" : "") : "대상 학생이 없습니다."; if (R.length) go.textContent = R.length + "명에게 과제 내기"; else go.hidden = true; }).catch(function (e) { var w = el("gdWho"); if (w) w.textContent = e.message; go.hidden = true; });
   }
   function gdSend(items, btn) {
-    var g = gdTo(), key = {}, m = document.getElementById("trM"); if (!MAS_T || !gdRows(g.ph, g.b).length) return;
-    items.forEach(function (x) { if (x.ans) key[x.k] = x.ans; }); btn.disabled = true; m.textContent = "과제를 내는 중…";
-    gdCall("saveSiteAssign", [{ title: String(GDF.t == null ? document.getElementById("gdTi").value : GDF.t).trim(), msg: "", due: GDF.d || "", cls: gdName(g.ph, g.b), items: items, key: key }]).then(function () {
-      TR = []; trSave(); gdSet(""); MAS_T = null; toast("과제를 냈습니다."); location.hash = "#/mas/" + g.ph + "/" + g.b;
-    }).catch(function (e) { btn.disabled = false; m.textContent = e.message; m.classList.add("over"); });
+    var g = gdTo(), key = {}, m = document.getElementById("trM"), say = function (t) { btn.disabled = false; m.textContent = t; m.classList.add("over"); };
+    if (g && (!MAS_T || !gdRows(g.ph, g.b).length)) return;
+    if (!g && GDF.c == null) return say("학급을 불러오는 중입니다. 잠시 뒤 다시 눌러 주세요.");
+    var mn = String(GDF.m || "").trim(), du = GDF.d || "";
+    if (document.getElementById("gdMn").validity.badInput || (mn && !(/^\d+$/.test(mn) && +mn >= 1 && +mn <= 300))) return say("제한 시간은 1분부터 300분까지 적어 주세요.");
+    if (document.getElementById("gdDu").validity.badInput || (du && du < dayOf())) return say("기한은 오늘이나 그 뒤로 정해 주세요.");
+    items.forEach(function (x) { if (x.ans) key[x.k] = x.ans; }); btn.disabled = true; m.classList.remove("over"); m.textContent = "과제를 내는 중…";
+    gdCall("saveSiteAssign", [{ title: String(GDF.t == null ? document.getElementById("gdTi").value : GDF.t).trim(), msg: GDF.g || "", due: du, cls: g ? gdName(g.ph, g.b) : GDF.c, items: items, key: key, mode: mn ? "exam" : "", min: mn ? +mn : 0 }]).then(function () {
+      TR = []; gdSet(""); MAS_T = null; toast("과제를 냈습니다."); trSave();
+      if (g) location.hash = "#/mas/" + g.ph + "/" + g.b;
+      else { var b = document.getElementById("trM"); if (b) b.innerHTML = '과제를 냈습니다. <a href="/suneung-korean/teacher.html#asg">제출 현황 보기</a>'; }
+    }).catch(function (e) { say(e.message); });
   }
   /* 학생: 선생님이 지도 과제로 낸 것만 모아 보인다(예방·보충이라는 말은 쓰지 않는다) */
   function gdMine() {
@@ -2935,7 +2964,7 @@
     KMA.call("siteAssignments", []).then(function (r) {
       var L = ((r && r.ok && r.list) || []).filter(function (a) { return GDRE.test(a.cls || ""); }); if (!L.length || !el.isConnected) return;
       var tot = 0, dn = 0; L.forEach(function (a) { var n = (a.items || []).length; tot += n; if (a.done) dn += n; });
-      el.innerHTML = '<section class="gd-my"><h2>선생님이 낸 과제</h2>' + gdBar(tot ? Math.round(dn / tot * 100) : 0) + "<ul>" + L.map(function (a) { return "<li><span>" + esc(a.title || "") + "</span><small>" + (a.done ? "냄" + (a.done.n ? " · " + a.done.sc + "/" + a.done.n : "") : a.due ? gdDay(a.due) + "까지" : "") + '</small><button type="button" class="btn sm ' + (a.done ? "line" : "dark") + '">' + (a.done ? "다시 보기" : "풀기") + "</button></li>"; }).join("") + "</ul></section>";
+      el.innerHTML = '<section class="gd-my"><h2>선생님이 낸 과제</h2>' + gdBar(tot ? Math.round(dn / tot * 100) : 0) + "<ul>" + L.map(function (a) { return "<li><span>" + esc(a.title || "") + "</span><small>" + (a.done ? "냄" + (a.done.n ? " · " + a.done.sc + "/" + a.done.n : "") : [a.due ? gdDay(a.due) + "까지" : "", gdMin(a) ? gdMin(a) + "분" : ""].filter(Boolean).join(" · ")) + '</small><button type="button" class="btn sm ' + (a.done ? "line" : "dark") + '">' + (a.done ? "다시 보기" : gdMin(a) ? (a.st ? "이어 풀기" : "시작") : "풀기") + "</button></li>"; }).join("") + "</ul></section>";
       el.querySelectorAll("button").forEach(function (b) { b.onclick = function () { KMA.open(); }; });
     }).catch(function () {});
   }
