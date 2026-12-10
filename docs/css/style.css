@@ -727,3 +727,42 @@ details.kq.hp-exam > summary .st { display: none; }
 .dg-chip.mid { color: var(--text, #262625); }
 .dg-key { margin-top: 10px; }
 @media (max-width: 700px) { .td-entry { grid-template-columns: 1fr; } .td-week { margin-left: 0; } .td-card .td-cells { position: static; display: flex; margin-top: 8px; } }
+
+/* v184: 최소 성취수준 보장지도 (#/mas) */
+.mas-tabs { margin: 4px 0 18px; }
+.mas-flow { margin-bottom: 20px; }
+.mas-go { margin: 8px 0 26px; }
+.mas-guide { border-top: 1px solid var(--line, #E7E7E4); margin-top: 8px; }
+.mas-guide li { margin-bottom: 6px; word-break: keep-all; }
+.mas-src { margin-top: 26px; }
+.mas-box { border: 1px solid var(--line, #E7E7E4); border-radius: 10px; padding: 14px 18px 16px; margin: 14px 0 22px; }
+.mas-box-h { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; justify-content: space-between; }
+.mas-box-h h2 { font-size: 19px; margin: 0; }
+.mas-h3 { font-size: 15.5px; margin: 18px 0 8px; }
+.mas-empty { border: 1px dashed var(--line, #D8D8D3); border-radius: 8px; padding: 14px 16px; color: var(--text-sub, #62625E); font-size: 14.5px; margin: 8px 0 14px; word-break: keep-all; }
+.mas-mat { border-left: 3px solid var(--brand, #2F4F7F); padding: 4px 0 4px 14px; margin: 10px 0 16px; }
+.mas-mat h3 { font-size: 16px; margin: 0 0 6px; }
+.mas-mat p { margin: 0 0 8px; line-height: 1.75; word-break: keep-all; }
+.mas-c { border-top: 1px solid var(--line, #E7E7E4); padding-top: 14px; margin: 14px 0 20px; scroll-margin-top: 80px; }
+.mas-c-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.mas-c-h h3 { font-size: 17px; margin: 0; }
+.mas-c-h .sp { flex: 1; }
+.mas-desc { margin: 4px 0 10px; line-height: 1.7; }
+.mas-card .cu-no { white-space: nowrap; }
+.mas-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.mas-cchip { display: inline-block; border: 1px solid var(--line, #D8D8D3); border-radius: 999px; padding: 3px 12px; font-size: 14px; background: #fff; color: var(--text, #262625); }
+.mas-cchip small { color: var(--text-sub, #62625E); }
+.mas-cchip.good { border-color: var(--brand, #2F4F7F); color: var(--brand, #2F4F7F); }
+.mas-cchip.mid { border-color: #B08A2E; }
+.mas-cchip.weak { border-color: #A23B2E; color: #A23B2E; background: #FBF3F1; }
+.mas-tbar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 4px 0 18px; }
+.mas-tbar select { width: auto; min-width: 160px; display: inline-block; margin-left: 6px; }
+.mas-bar { display: inline-block; width: 90px; height: 8px; border-radius: 99px; background: #EEEEEA; vertical-align: middle; overflow: hidden; }
+.mas-bar i { display: block; height: 100%; background: var(--brand, #2F4F7F); }
+.mas-bar.weak i { background: #A23B2E; }
+.mas-bar.mid i { background: #B08A2E; }
+.mas-st .mas-row { cursor: pointer; }
+.mas-st .mas-row.on td { background: var(--paper-2, #F6F6F3); }
+.mas-st .mas-det td { white-space: normal; background: #FBFBF9; }
+.mas-ct td, .mas-st td { white-space: normal; }
+@media print { .mas-tabs, .asg-bar, [data-masasg] { display: none !important; } }
