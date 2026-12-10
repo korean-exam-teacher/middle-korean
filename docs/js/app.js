@@ -18,7 +18,15 @@
 
   /* ───────── 유틸 ───────── */
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  function rich(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\n/g, "<br>"); }
+  /* v186: 학생 화면과 과제에는 성취기준 부호를 보이지 않는다 — 다른 주제를 가리키는 부호는 그 주제 이름으로, 출처의 부호는 뺀다 */
+  var STDRE = /\[(?:2|4|6|9|10|12)[가-힣]{1,4}\d?-?\d{2}-\d{2}\]/;
+  function noStd(s) {
+    s = String(s == null ? "" : s); if (!STDRE.test(s)) return s;
+    return s.replace(/(교육과정)\s*\[[^\]]+\]\s*(?:성취기준\s*)?(해설)/g, "$1 $2").replace(new RegExp(STDRE.source + "(\s*성취기준)?(\s*해설)?", "g"), function (m, a, b) {
+      if (a || b) return "해설"; var f = window.KOREAN && KOREAN.find(m); return f ? "‘" + f.std.title + "’" : ""; });
+  }
+  function forMe(s) { return T() ? s : noStd(s); }
+  function rich(s) { return esc(forMe(s)).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\n/g, "<br>"); }
   function bank(s) { /* 문제은행 표시: 밑줄(U+FDD0~1)·글자 상자(2~3)·굵은 글씨(4~5)·고딕(6~7) — v141 */
     var h = esc(s);
     if (/[\uFDD0-\uFDD7]/.test(h)) h = bankR(h);
@@ -137,14 +145,11 @@
       '<footer class="foot">국어의 모든 것 · 1단계 개념 학습 · 2022 개정 국어과 교육과정 기반 · 기출 문항 저작권: 한국교육과정평가원(비영리 학습용) · 학습 기록은 이 브라우저에만 저장됩니다</footer>';
   }
   function shell88(active, inner) {
-    var nav = V89 ? [["middle", "#/school/middle", "중학교"], ["high", "#/school/high", "고등학교"], ["standards", "#/standards", "성취기준"]] :
-      [["middle", "#/school/middle", "중학교"], ["common", "#/school/common", "고등 공통"], ["elective", "#/school/elective", "고등 선택"], ["standards", "#/standards", "성취기준"]];
-    nav.push(["mas", "#/mas", "최소 성취수준 보장지도"]);   /* v184 */
-    if (V89 && (active === "common" || active === "elective")) active = "high";
-    if (!V89) nav.unshift(["home", "#/", "처음"]);
-    nav.push(["fav", "#/fav", '즐겨찾기<span class="kfav-n" data-ns="hak sn">' + ((window.KFAV && KFAV.count("hak sn")) || "") + "</span>"]);   /* v130: 지문 즐겨찾기 */
-    if (T()) { nav.push(["share", "#/share", V89 ? "활동" : "내 활동 자료"]); nav.push(["teacher", "#/teacher", V89 ? "자료실" : "교사 자료실"]); }
-    else nav.push(["my", "#/my", "내 학습"]);
+    /* v186: 네 공간(개념·문제·기초학력·최소 성취수준). 성취기준·활동·자료실은 선생님의 '교사 자료'에만 */
+    active = { middle: "concept", high: "concept", common: "concept", elective: "concept", fav: "practice", set: "practice", standards: "teacher", share: "teacher" }[active] || active;
+    var nav = [["concept", "#/concept", "개념"], ["practice", "#/practice", "문제"], ["basic", "#/basic", "기초학력"], ["mas", "#/mas", "최소 성취수준"]];
+    if (asgCan()) nav.push(["assign", "#/assign", '과제 만들기<span class="kfav-n tr-n">' + (tray().length || "") + "</span>"]);
+    nav.push(T() ? ["teacher", "#/teacher", "교사 자료"] : ["my", "#/my", "내 학습"]);
     return '<header class="gnb"><div class="inner">' +
       (V89 ? '<div class="logo"><span class="crumb"><a class="logo-old" href="/suneung-korean/">국어의 모든 것</a><i aria-hidden="true">›</i><a class="logo-old here" lang="okm" href="#/" aria-current="page" title="개념 학습 · 뿌리 깊은 나무는">불휘 기픈 남ᄀᆞᆫ</a></span></div>' :
       '<a class="logo" href="#/" aria-label="1단계 개념 학습 처음 화면"><span class="logo-text"><span class="logo-old" lang="okm">불휘 기픈 남ᄀᆞᆫ</span><span class="logo-sub">개념 학습</span><span class="logo-gloss">뿌리 깊은 나무는</span></span></a>') +
@@ -169,7 +174,7 @@
   }
   function hero89() {
     return '<section class="hero89"><div class="inner"><span class="jar" aria-hidden="true"></span>' +
-      "<h1>국어 개념 학습</h1>" +
+      "<h1>뿌리 깊은 나무</h1>" +
       '<form class="search-form" data-search role="search"><input name="q" type="search" autocomplete="off" placeholder="개념어 찾기" aria-label="개념어 찾기"><button type="submit">찾기</button></form>' +
       '<form class="join89" data-live-join><input name="code" maxlength="6" placeholder="수업 코드" autocomplete="off" aria-label="수업 코드"><button>참여</button></form>' +
       "</div></section>";
@@ -257,15 +262,12 @@
       '<form data-search><input class="input" name="q" placeholder="개념어로 찾기 (예: 음운, 비유, 논증)"><button>찾기</button></form></section>';
     if (!V89) html += '<div class="live-join no-print"><b>수업 참여</b><span class="muted">선생님이 알려 준 수업 코드를 넣으면 선생님 화면과 메모를 함께 봅니다.</span><form data-live-join><input class="input" name="code" maxlength="6" placeholder="수업 코드 6자리" autocomplete="off" style="text-transform:uppercase"><button class="btn dark">참여</button></form></div>';
     if (!V89) html += '<div class="legend"><span><i class="dot basic"></i>기본</span><span><i class="dot adv"></i>심화</span><span><i class="dot ext"></i>발전</span><span class="muted">중학교는 사례·그림·영상으로 개념을 찾고, 고등학교는 평가원 기출로 확인합니다.</span></div>';
-    html += '<div id="home-extra"></div>';
+    html += (V89 ? doors() : "") + '<div id="home-extra"></div>';
     var recent = (progress.recent || []).map(function (c) { return K.find(c); }).filter(Boolean).slice(0, 4);
     if (recent.length) html += '<h2 class="h2">' + (V89 ? "이어서" : "이어서 공부하기") + '</h2><div class="grid g4">' + recent.map(function (r) {
       return '<a class="subj c-' + r.subject.school + '" href="' + link(r.std.code) + '"><span class="spine"></span><span class="in"><span class="kind">' + esc(r.subject.name) + " · " + esc(r.area.name) + '</span><h3 style="font-size:17px">' + esc(r.std.title) + "</h3>" + pips(r.std.code) + "</span></a>";
     }).join("") + "</div>";
-    if (V89) {
-      html += '<h2 class="h2">중학교</h2><div class="grid g3">' + middleCards() + "</div>" + basicBanner() + '<p class="td-home"><a href="#/basic/today">오늘의 5문항 풀기 →</a><a href="#/basic/me">내 진단 결과 →</a></p>' +
-        '<h2 class="h2">고등학교</h2><div class="grid g3">' + highCards() + "</div>";
-    } else K.SCHOOLS.forEach(function (sc) {
+    if (!V89) K.SCHOOLS.forEach(function (sc) {
       html += '<h2 class="h2">' + esc(sc.name) + (V89 ? "" : " <small>" + esc(sc.note) + "</small>") + '</h2><div class="grid g3">' + K.SUBJECTS.filter(function (s) { return s.school === sc.id; }).map(subjCard).join("") + "</div>";
     });
     if (dataErrors.length) html += '<p class="small muted" style="margin-top:28px">불러오지 못한 자료: ' + esc(dataErrors.join(", ")) + "</p>";
@@ -428,7 +430,7 @@
   function viewSubject(id, ac) {
     var s = K.subject(id); if (!s) return notFound();
     document.title = s.name + " · 국어의 모든 것";
-    var html = '<main class="wrap narrow"><div class="crumbs"><a href="#/">홈</a><i>›</i>' + (s.school === "middle" ? "" : '<a href="#/school/high">고등학교</a><i>›</i>') + '<a href="#/school/' + s.school + '">' + (s.school === "middle" ? esc(schoolName(s.school)) : s.school === "common" ? "공통" : "선택") + "</a><i>›</i>" + esc(s.name) + "</div>" +
+    var html = '<main class="wrap narrow"><div class="crumbs"><a href="#/">홈</a><i>›</i>' + '<a href="#/concept">개념</a><i>›</i>' + esc(s.name) + "</div>" +
       '<h1 class="title">' + esc(s.name) + "</h1>" + (V89 ? "" : '<p class="sub">' + esc(s.kind) + " · " + esc(s.grade) + " — " + esc(s.desc) + "</p>");
     if (!s.count) html += '<div class="empty">이 과목의 학습 자료를 준비하고 있습니다.</div>';
     /* 영역이 여럿이면 탭으로 하나씩 (긴 스크롤 대신) */
@@ -449,6 +451,195 @@
     h(shell(s.school, html + "</main>"));
   }
 
+  /* ───────── v186: 개념 그림 (viz/*.svg, data/viz.js — tools/make_viz.py 가 만든다) ───────── */
+  function vz(c) { return ((window.VIZ || {}).pics || {})[c]; }
+  function vizFig(c, named) {
+    var p = vz(c); if (!p) return "";
+    return '<figure class="vz"><img src="viz/' + c + '.svg?v=186" width="480" height="' + p.h + '" alt="' + esc(p.t + " 그림. " + p.l) + '" loading="lazy"><figcaption>' + (named ? "<b>" + esc(p.t) + "</b> " : "") + esc(p.l) + "</figcaption></figure>";
+  }
+  function vizGrid(list) { list = (list || []).filter(vz); return list.length ? '<div class="vz-grid">' + list.map(function (c) { return vizFig(c, 1); }).join("") + "</div>" : ""; }
+  function vizStd(code) { return ((window.VIZ || {}).std || {})[code] || []; }
+  /* 중학교 주제: 단계 자료에 이미 있는 첫 그림을 개념 화면 맨 앞에 */
+  function midPic(st) {
+    var out = null;
+    LV.some(function (l) { return (((st.levels || {})[l.key] || {}).blocks || []).some(function (b) { var m = b.kind === "svg" ? b : b.media && (b.media.type || b.media.kind) === "svg" ? b.media : null; if (m) out = m; return !!m; }); });
+    return out ? '<div class="vz-mid">' + mediaHtml(out) + "</div>" : "";
+  }
+
+  /* ───────── v186: 네 공간 — 개념(#/concept) · 문제(#/practice) · 기초학력(#/basic) · 최소 성취수준(#/mas) ───────── */
+  function door(href, name, sub) { return '<a class="door" href="' + href + '"><b>' + name + "</b>" + (sub ? "<span>" + sub + "</span>" : "") + "</a>"; }
+  function doors() { return '<nav class="doors" aria-label="학습 공간">' + door("#/concept", "개념") + door("#/practice", "문제") + door("#/basic", "기초학력") + door("#/mas", "최소 성취수준") + "</nav>"; }
+  function spHead(name) { return '<div class="crumbs"><a href="#/">홈</a><i>›</i>' + name + '</div><h1 class="title">' + name + "</h1>"; }
+  function viewConcept() {
+    document.title = "개념 · 국어의 모든 것";
+    var pick = function (sc) { return K.SUBJECTS.filter(function (s) { return s.school === sc && s.count; }).map(subjCard).join(""); };
+    h(shell("concept", '<main class="wrap">' + spHead("개념") + '<h2 class="cu-h2 first">중학교</h2><div class="grid g4">' + middleCards() + '</div><h2 class="cu-h2">고등학교 공통</h2><div class="grid g4">' + pick("common") + '</div><h2 class="cu-h2">고등학교 선택</h2><div class="grid g4">' + pick("elective") + "</div></main>"));
+  }
+  function viewPractice(sid) {
+    document.title = "문제 · 국어의 모든 것";
+    var s = sid ? K.subject(sid) : null;
+    if (s) {
+      h(shell("practice", '<main class="wrap"><div class="crumbs"><a href="#/">홈</a><i>›</i><a href="#/practice">문제</a><i>›</i>' + esc(s.name) + '</div><h1 class="title">' + esc(s.name) + "</h1>" + s.areas.map(function (a) {
+        return (s.areas.length > 1 ? '<h2 class="cu-h2">' + esc(a.name) + "</h2>" : "") + '<ul class="as-l">' + a.standards.map(function (st) {
+          var d = doneOf(st.code);
+          return '<li><span class="as-t">' + esc(st.title) + '</span><span class="as-c">' + LV.map(function (l) { return '<a class="btn sm line" href="' + link(st.code, l.key) + '">' + l.name + (!T() && d[l.s] ? " ✓" : "") + "</a>"; }).join("") + "</span></li>";
+        }).join("") + "</ul>";
+      }).join("") + "</main>"));
+      return;
+    }
+    var n = function (x) { return x ? " <small>" + x + "</small>" : ""; }, fv = window.KFAV ? KFAV.count("hak sn") : 0;
+    var card = function (href, t) { return '<a class="subj" href="' + href + '"><span class="in"><h3>' + t + "</h3></span></a>"; };
+    h(shell("practice", '<main class="wrap">' + spHead("문제") + '<div class="grid g4">' + card("#/basic/today", "오늘의 5문항") + card("#/wrong", "오답 노트" + n(wrongKeys().length)) + card("#/set", "담은 문항" + n(BK.length)) + card("#/fav", "즐겨찾기" + n(fv)) + "</div>" +
+      '<h2 class="cu-h2">학력평가</h2><div class="grid g4">' + [1, 2, 3].map(function (g) { return card("#/hp/" + g, "고" + g); }).join("") + "</div>" +
+      '<h2 class="cu-h2">주제별</h2><div class="grid g4">' + K.SUBJECTS.filter(function (x) { return x.count; }).map(function (x) { return card("#/practice/" + x.id, (isMiddle(x) ? "중학교 " : "") + esc(x.name)); }).join("") + "</div></main>"));
+  }
+
+  /* ───────── v186: 과제에 담기 — 여러 공간의 자료를 골라 한 과제로(선생님) ─────────
+     담은 자료 = [{ i: 열쇠, t: 이름 }] (이 기기, 아이디마다 따로). 열쇠:
+       st|성취기준 주제 개념 · sw|성취기준|단계(그 단계의 문제) · hp|회차|선택 · bk(담은 문항)
+       ar|영역|단계 · cu|단원(개념) · cuq|단원(문제) · c|개념(그림) · cq|개념 문제 · uq|책|소단원 · big|책|대단원
+     내기를 누르면 자료마다 과제 문항으로 바꾸어(trItems) 공용 과제 틀 KMA.assign 으로 넘긴다. 개념 자료는 그림·설명을 보고 한 문장을 쓰는 문항이 된다 */
+  var TR = null, TRU = "", TRC = {};
+  function trKey() { return "kme.tray:" + ((window.KFAV && KFAV.user && KFAV.user()) || "_"); }
+  function tray() {
+    if (!TR || TRU !== trKey()) { TRU = trKey(); try { TR = JSON.parse(localStorage.getItem(TRU) || "[]"); } catch (e) { TR = []; } if (!Array.isArray(TR)) TR = []; TR = TR.filter(function (x) { return x && x.i && x.t; }); }
+    return TR;
+  }
+  function trAt(id) { var L = tray(); for (var i = 0; i < L.length; i++) if (L[i].i === id) return i; return -1; }
+  function trLab(l, on) { return !on ? l : l === "＋ 과제에 담기" ? "✓ 담음" : "✓ " + l.replace(/^＋ /, ""); }
+  function trBtn(id, title, label) {
+    if (!asgCan()) return "";
+    var on = trAt(id) >= 0, l = label || "＋ 과제에 담기";
+    return '<button type="button" class="btn sm line tr1' + (on ? " on" : "") + '" data-tr="' + esc(id) + '" data-tt="' + esc(title) + '" data-tl="' + esc(l) + '" aria-pressed="' + on + '">' + esc(trLab(l, on)) + "</button>";
+  }
+  function trSave() { try { localStorage.setItem(TRU, JSON.stringify(TR)); } catch (e) {} trPaint(); }
+  function trPaint() {
+    document.querySelectorAll("[data-tr]").forEach(function (b) { var on = trAt(b.dataset.tr) >= 0, l = b.dataset.tl; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.textContent = trLab(l, on); });
+    document.querySelectorAll(".tr-n").forEach(function (n) { n.textContent = tray().length || ""; });
+    if (document.getElementById("trBox")) trBox();
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-tr]"); if (!b) return;
+    var i = trAt(b.dataset.tr); if (i >= 0) TR.splice(i, 1); else tray().push({ i: b.dataset.tr, t: b.dataset.tt });
+    trSave(); if (!document.getElementById("trBox")) toast(i >= 0 ? "과제에서 뺐습니다." : "과제에 담았습니다.");
+  });
+  function trNote(key, title, text, pics) {   /* 개념 자료 → 그림·설명을 보고 한 문장 쓰기 */
+    return { k: ("hak:ws|" + key).slice(0, 90), a: "개념", title: title, topic: "", src: "", nc: 0, p: null, ans: 0,
+      q: (pics || []).filter(vz).slice(0, 6).map(function (c) { return { s: "/middle-korean/viz/" + c + ".svg", w: 480, h: vz(c).h }; }),
+      txt: { pk: "", pas: noStd(text).replace(/\*\*(.+?)\*\*/g, "$1").slice(0, 6900), ask: "‘" + title + "’에서 알게 된 것을 한 문장으로 써 보세요.", body: "", ch: [] } };
+  }
+  function trCu(u) {
+    var t = u.know.slice(); u.cards.forEach(function (c) { t.push("\n" + c.t); if (c.lead) t.push(c.lead); (c.rows || []).forEach(function (r) { t.push("· " + r[0] + " : " + r[1] + (r[2] ? " (예: " + r[2] + ")" : "")); }); (c.list || []).forEach(function (x) { t.push("· " + x); }); (c.p || []).forEach(function (x) { t.push(x); }); });
+    return trNote("cu|" + u.id, u.name, t.join("\n"), ((window.VIZ || {}).cu || {})[u.id]);
+  }
+  function trItems(id) {
+    if (id !== "bk" && TRC[id]) return TRC[id];
+    var p = id.split("|"), k = p[0], keys = function (l) { return asgFromKeys(l); }, hp = function (l) { return HP.load().then(function () { return HP.loadFor(l.filter(isHpKey)); }).then(function () { return keys(l); }); }, r;
+    var run = k === "c" ? masLoad().then(function () { var c = MASX.C[p[1]]; return [trNote("mas|" + c.c, c.name, c.desc, [c.c])]; }) :
+      k === "cq" ? masLoad().then(function () { return keys(MASX.C[p[1]].keys.filter(function (x) { return !masIsBig(x); })); }) :
+      k === "uq" ? masLoad().then(function () { return keys(masOwn(p[1], p[2])); }) :
+      k === "big" ? masLoad().then(function () { return keys(masItemsOf(p[1], p[2] + "-0")); }) :
+      k === "cu" ? loadBasic().then(function () { return [trCu(basicArea(p[1]))]; }) :
+      k === "cuq" ? loadBasic().then(function () { return keys(basicArea(p[1]).sets["1"] || []); }) :
+      k === "ar" ? loadBasic().then(function () { var l = basicArea(p[1]).sets[p[2]] || []; return p[2] === "3" ? hp(l) : keys(l); }) :
+      k === "st" ? Promise.resolve().then(function () { var st = K.find(p[1]).std; return [trNote(st.code + "|concept", st.title, (st.concepts || []).map(function (c) { return c.term + " : " + c.desc; }).join("\n"), vizStd(st.code))]; }) :
+      k === "sw" ? Promise.resolve().then(function () { r = K.find(p[1]); return isMiddle(r.subject) ? null : Kichul.load(); }).then(function () { var on = {}; on[p[2]] = 1; return asgWorksheet(r, on, { kq: true }, {}, []); }) :
+      k === "hp" ? HP.load().then(function () { return HP.loadText(p[1]); }).then(function () { return keys(hpKeys(HP.exam(p[1]), p[2])); }) :
+      k === "bk" ? Promise.all([BK.some(isBasicKey) ? loadBasic() : 0, BK.some(isHpKey) ? hp(BK) : 0, BK.some(function (x) { return !isBasicKey(x) && !isHpKey(x); }) ? Kichul.load() : 0]).then(function () { return keys(BK); }) : Promise.resolve([]);
+    run = run.catch(function (e) { console.error(id, e); delete TRC[id]; return null; });
+    return (TRC[id] = run);
+  }
+  function hpKeys(e, sel) {   /* 시험지의 문항(고3은 선택 과목 하나만) */
+    var skip = sel === "화작" ? "언어와 매체" : sel === "언매" ? "화법과 작문" : null;
+    return e.order.filter(function (k) { return !/~/.test(k.split("||")[2]) && !(skip && k.indexOf("||" + skip + "||") > 0); });
+  }
+  /* 자료마다 따로 바꾼 문항을 잇는다: 겹친 문항은 한 번만(지문을 싣고 있던 문항이 빠지면 다음 문항이 지문을 넘겨받는다) */
+  function trJoin(lists) {
+    var out = [], seen = {}, hasP = {};
+    lists.forEach(function (l) {
+      var give = {};
+      (l || []).forEach(function (x0) {
+        var x = {}, t = {}; Object.keys(x0).forEach(function (k) { x[k] = x0[k]; }); Object.keys(x0.txt || {}).forEach(function (k) { t[k] = x0.txt[k]; }); x.txt = t;
+        if (t.pk && (t.pas || x.p) && seen[x.k]) give[t.pk] = x;
+        if (seen[x.k]) return; seen[x.k] = 1;
+        if (t.pk && !t.pas && !x.p && give[t.pk] && !hasP[t.pk]) { t.pas = give[t.pk].txt.pas; t.brs = give[t.pk].txt.brs; x.p = give[t.pk].p; }
+        if (t.pk && (t.pas || x.p)) hasP[t.pk] = 1;
+        out.push(x);
+      });
+    });
+    return out;
+  }
+  var trSeq = 0;
+  function trBox() {
+    var box = document.getElementById("trBox"), L = tray(), my = ++trSeq; if (!box) return;
+    box.innerHTML = '<div class="tr-h"><b>담은 자료</b>' + (L.length ? '<button type="button" class="btn sm text" data-trx="all">비우기</button>' : "") + "</div>" +
+      (L.length ? '<ol class="tr-l">' + L.map(function (x, i) { return '<li><span class="tr-t">' + esc(x.t) + '</span><small data-trc="' + i + '"></small><button type="button" data-trx="up" data-i="' + i + '" aria-label="위로"' + (i ? "" : " disabled") + '>↑</button><button type="button" data-trx="dn" data-i="' + i + '" aria-label="아래로"' + (i < L.length - 1 ? "" : " disabled") + '>↓</button><button type="button" data-trx="rm" data-i="' + i + '" aria-label="빼기">✕</button></li>'; }).join("") + "</ol>" : '<p class="muted">왼쪽에서 자료를 고르세요.</p>') +
+      '<button type="button" class="btn dark tr-go" id="trGo" disabled>과제로 내기</button><p class="small tr-m" id="trM" role="status"></p>';
+    box.querySelectorAll("[data-trx]").forEach(function (b) {
+      b.onclick = function () { var i = Number(b.dataset.i), x = b.dataset.trx; if (x === "all") TR = []; else if (x === "rm") TR.splice(i, 1); else { var j = x === "up" ? i - 1 : i + 1, v = TR[i]; TR[i] = TR[j]; TR[j] = v; } trSave(); };
+    });
+    if (!L.length) return;
+    var m = document.getElementById("trM"), go = document.getElementById("trGo"); m.textContent = "문항을 세는 중…";
+    Promise.all(L.map(function (x) { return trItems(x.i); })).then(function (R) {
+      if (my !== trSeq || !document.getElementById("trBox")) return;
+      var bad = R.some(function (l) { return !l; }), all = trJoin(R);
+      R.forEach(function (l, i) { var c = box.querySelector('[data-trc="' + i + '"]'); if (c) c.textContent = l ? l.length : "오류"; });
+      go.disabled = bad || !all.length || all.length > ASG_MAX;
+      m.textContent = bad ? "불러오지 못한 자료가 있습니다. 빼거나 새로 고쳐 주세요." : !all.length ? "담은 자료에 문항이 없습니다." : all.length > ASG_MAX ? "모두 " + all.length + "문항입니다. " + ASG_MAX + "문항까지 낼 수 있으니 자료를 줄여 주세요." : "모두 " + all.length + "문항";
+      m.classList.toggle("over", bad || all.length > ASG_MAX);
+      go.onclick = function () { asgGo(all, "담은 자료", { title: L.length === 1 ? L[0].t : "" }); };
+    });
+  }
+  function viewAssign(tab, sub) {
+    document.title = "과제 만들기 · 국어의 모든 것";
+    if (!asgCan()) return h(shell("", '<main class="wrap"><div class="empty">선생님 아이디로 로그인하면 쓸 수 있습니다.</div></main>'));
+    var TB = [["concept", "개념"], ["practice", "문제"], ["basic", "기초학력"], ["mas", "최소 성취수준"]];
+    tab = TB.some(function (x) { return x[0] === tab; }) ? tab : "concept";
+    var row = function (t, chips) { return '<li><span class="as-t">' + esc(t) + '</span><span class="as-c">' + chips + "</span></li>"; };
+    var pills = function (list, on) { return '<nav class="area-tabs">' + list.map(function (x) { return '<a href="#/assign/' + tab + "/" + x[0] + '"' + (String(x[0]) === String(on) ? ' class="on"' : "") + ">" + esc(x[1]) + "</a>"; }).join("") + "</nav>"; };
+    var paint = function (inner) {
+      if (!/^#\/assign/.test(location.hash)) return;
+      var old = document.getElementById("asPick");
+      if (old) { old.innerHTML = inner; document.querySelectorAll(".sp-tabs [data-as]").forEach(function (a) { a.classList.toggle("on", a.dataset.as === tab); }); }
+      else {
+        h(shell("assign", '<main class="wrap">' + spHead("과제 만들기") + '<div class="as2"><div><nav class="sp-tabs">' + TB.map(function (x) { return '<a data-as="' + x[0] + '" href="#/assign/' + x[0] + '"' + (x[0] === tab ? ' class="on"' : "") + ">" + x[1] + "</a>"; }).join("") + '</nav><div id="asPick">' + inner + '</div></div><aside id="trBox" aria-label="담은 자료"></aside></div></main>'));
+      }
+      trPaint();
+    };
+    var fail = function (e) { paint('<div class="empty">' + esc(e.message || "불러오지 못했습니다.") + "</div>"); };
+    if (tab === "concept") {
+      var S = K.SUBJECTS.filter(function (s) { return s.count; }), s = K.subject(sub) || K.subject("hs-common1") || S[0];
+      return paint(pills(S.map(function (x) { return [x.id, x.name]; }), s.id) + s.areas.map(function (a) {
+        return (s.areas.length > 1 ? "<h3>" + esc(a.name) + "</h3>" : "") + '<ul class="as-l">' + a.standards.map(function (st) {
+          return row(st.title, trBtn("st|" + st.code, st.title + " 개념", "개념") + LV.map(function (l) { return trBtn("sw|" + st.code + "|" + l.key, st.title + " " + l.name, l.name); }).join(""));
+        }).join("") + "</ul>";
+      }).join(""));
+    }
+    if (tab === "practice") {
+      var g = Number(sub) || 1;
+      return HP.load().then(function () {
+        var L = HP.exams(g).filter(function (e) { return !(g === 1 && e.m === 3); }).sort(function (a, b) { return b.y - a.y || b.m - a.m; });
+        paint('<ul class="as-l">' + row("담은 문항 " + BK.length + "개", BK.length ? trBtn("bk", "담은 문항", "모두") + '<a class="btn sm text" href="#/set">보기</a>' : '<span class="muted small">문항 아래 ‘＋ 담기’로 모읍니다</span>') + "</ul>" + pills([[1, "고1 학력평가"], [2, "고2 학력평가"], [3, "고3 학력평가"]], g) + '<ul class="as-l">' +
+          L.map(function (e) { var n = e.y + "년 " + e.m + "월"; return row(n, g === 3 ? trBtn("hp|" + e.id + "|화작", n + " 고3(화작)", "화작") + trBtn("hp|" + e.id + "|언매", n + " 고3(언매)", "언매") : trBtn("hp|" + e.id + "|", n + " 고" + g, "시험지")); }).join("") + "</ul>");
+      }).catch(fail);
+    }
+    if (tab === "basic") return loadBasic().then(function () {
+      var B = window.BASIC, gs = [["area", "영역별"]].concat(CU_GS.filter(function (x) { return cuGrp(x[1]).length; }).map(function (x) { return [x[0], x[2]]; })), on = gs.some(function (x) { return x[0] === sub; }) ? sub : "area";
+      var cg = CU_GS.filter(function (x) { return x[0] === on; })[0];
+      paint(pills(gs, on) + '<ul class="as-l">' + (cg ? cuGrp(cg[1]).map(function (u) { return row(cuNo(u) + "  " + u.name, trBtn("cu|" + u.id, u.name + " 개념", "개념") + trBtn("cuq|" + u.id, u.name + " 문제", "문제")); }) :
+        B.areas.map(function (a) { return row(a.name, [1, 2, 3].map(function (l) { return trBtn("ar|" + a.id + "|" + l, a.name + " " + l + "단계", l + "단계"); }).join("")); })).join("") + "</ul>");
+    }).catch(fail);
+    return masLoad().then(function () {
+      var b = Number(sub) === 2 ? 2 : 1;
+      paint(pills([[1, "공통국어1"], [2, "공통국어2"]], b) + masBigs(b).map(function (G) {
+        return '<div class="sp-h"><h3>' + esc(G.no + ". " + G.t) + "</h3>" + trBtn("big|" + b + "|" + G.no, "공통국어" + b + " " + G.no + "단원 점검", "단원 점검") + "</div>" + G.us.map(function (u) {
+          return '<ul class="as-l"><li class="as-u"><span class="as-t">' + esc(u.u + "  " + masBig(u.t)[1]) + '</span><span class="as-c">' + trBtn("uq|" + b + "|" + u.u, "공통국어" + b + " " + u.u + " 문제", "문제 모두") + "</span></li>" +
+            masTC(b, u.u).map(function (c) { return row(c.name, trBtn("c|" + c.c, c.name + " 개념", "개념") + (c.keys.some(function (k) { return !masIsBig(k); }) ? trBtn("cq|" + c.c, c.name + " 문제", "문제") : "")); }).join("") + "</ul>";
+        }).join("");
+      }).join(""));
+    }).catch(fail);
+  }
+
   /* ───────── 학습 화면 ───────── */
   function viewLearn(code, tab) {
     var r = K.find(code); if (!r) return notFound();
@@ -461,16 +652,17 @@
     var next = i < order.length - 1 && K.find(order[i + 1]).subject === s ? K.find(order[i + 1]) : null;
     var asg = [];
 
-    var html = '<main class="wrap narrow"><div class="crumbs"><a href="#/">홈</a><i>›</i><a href="#/subject/' + s.id + '">' + esc(s.name) + "</a><i>›</i>" + esc(r.area.name) + "</div>";
+    var html = '<main class="wrap narrow"><div class="crumbs"><a href="#/">홈</a><i>›</i><a href="#/concept">개념</a><i>›</i><a href="#/subject/' + s.id + "/" + encodeURIComponent(r.area.code) + '">' + esc(s.name) + (s.areas.length > 1 ? " " + esc(r.area.name) : "") + "</a></div>";
     if (asg.length) html += '<div class="assign-banner">과제 <b>' + asg.map(function (x) { return '<a href="#/assignment/' + x.a.id + '">' + esc(x.a.title) + "</a>"; }).join(", ") + "</b>에 포함된 주제입니다. 단계 학습을 마치면 '완료'를 눌러 주세요.</div>";
-    html += '<header class="lesson-head"><div class="area-tag">' + esc(s.name) + " · " + esc(r.area.name) + "</div><h1>" + esc(st.title) + "</h1>" +
-      (V89 ? "" : '<div class="kw-list">' + (st.keywords || []).map(function (k) { return "<span>" + esc(k) + "</span>"; }).join("") + "</div>") + elemHtml(st);
+    html += '<header class="lesson-head">' + (V89 ? "" : '<div class="area-tag">' + esc(s.name) + " · " + esc(r.area.name) + "</div>") + "<h1>" + esc(st.title) + "</h1>" +
+      (V89 ? "" : '<div class="kw-list">' + (st.keywords || []).map(function (k) { return "<span>" + esc(k) + "</span>"; }).join("") + "</div>") + (V89 && !t ? "" : elemHtml(st));
     if (t) html += '<div class="std-box"><span class="lb">성취기준</span><b>' + esc(st.code) + "</b> " + esc(st.text) +
       (st.verified === false ? '<div class="warn">※ 공식 문서와 문장 대조가 필요합니다.</div>' : "") +
-      tbHtml(st.code) + '<div class="small tb-units" id="old-std"></div>' +
+      '<details class="kq-src-box"><summary>교과서 단원 · 2015 개정</summary>' + tbHtml(st.code) + '<div class="small tb-units" id="old-std"></div></details>' +
       (mid ? "" : '<details class="kq-src-box"><summary>기출 연결 근거</summary><div id="kq-src" class="small">불러오는 중…</div></details>') + "</div>" +
       '<div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px"><button class="btn sm dark" data-act="live-open">이 화면으로 수업 열기</button>' +
       '<a class="btn sm line" href="#/print/' + encodeURIComponent(code) + '">학습지 미리보기·인쇄</a><a class="btn sm line" href="#/res-new/' + encodeURIComponent(code) + '">활동 만들기</a><button class="btn sm line" data-act="reveal">답 모두 펼치기</button></div>';
+    if (asgCan()) html += '<div class="asg-bar">' + trBtn("st|" + code, st.title + " 개념", "＋ 개념 담기") + LV.map(function (l) { return trBtn("sw|" + code + "|" + l.key, st.title + " " + l.name, "＋ " + l.name + " 담기"); }).join("") + "</div>";
     html += "</header>";
 
     html += '<nav class="steps"><button class="step' + (tab === "concept" ? " on" : "") + '" data-tab="concept">개념</button>' +
@@ -478,17 +670,18 @@
 
     /* 개념 */
     html += '<section class="pane" data-pane="concept"' + (tab === "concept" ? "" : ' hidden') + ">" +
+      (vizStd(code).length ? vizGrid(vizStd(code)) : mid ? midPic(st) : "") +
       '<div class="panseo board"><div class="lb">오늘의 판서</div><h2>' + esc(st.title) + "</h2>" +
       ((st.concepts || []).length ? "<dl>" + st.concepts.map(function (c) { return "<dt>" + esc(c.term) + "</dt><dd>" + rich(c.desc) + srcMark(st, c.src) + "</dd>"; }).join("") + "</dl>" : "") + "</div>" +
-      '<div class="prose">' + (st.explain || []).map(function (p) { return "<p>" + rich(p) + "</p>"; }).join("") + "</div>" +
+      ((st.explain || []).length ? '<details class="more"><summary>자세히 읽기</summary><div class="prose">' + st.explain.map(function (p) { return "<p>" + rich(p) + "</p>"; }).join("") + "</div></details>" : "") +
       sourcesHtml(st) + '<div id="basic-help" class="no-print"></div>' +
       '<div class="done-row"><span></span><button class="btn dark" data-tab="basic">기본 단계로 →</button></div></section>';
 
     LV.forEach(function (l, li) {
       var lv = (st.levels || {})[l.key] || {};
       html += '<section class="pane" data-pane="' + l.key + '"' + (tab === l.key ? "" : " hidden") + ">" +
-        '<div class="goal ' + l.gc + '"><div class="lb">' + l.name + " — " + (mid ? l.ms : l.hs) + "</div><h3>" + esc(lv.goal || "") + "</h3>" +
-        ((lv.points || []).length ? "<ul>" + lv.points.map(function (p) { return "<li>" + rich(p) + "</li>"; }).join("") + "</ul>" : "") + "</div>";
+        '<div class="goal ' + l.gc + '">' + (V89 ? "" : '<div class="lb">' + l.name + " — " + (mid ? l.ms : l.hs) + "</div>") + "<h3>" + esc(lv.goal || "") + "</h3>" +
+        ((!V89 || t) && (lv.points || []).length ? "<ul>" + lv.points.map(function (p) { return "<li>" + rich(p) + "</li>"; }).join("") + "</ul>" : "") + "</div>";
       html += mid ? renderBlocks(lv, code, l) : renderHigh(lv, code, l);
       html += '<div class="done-row">' + (t ? "<span></span>" : '<button class="btn' + (d[l.s] ? " line" : " dark") + '" data-done="' + l.s + '">' + (d[l.s] ? "✓ 완료함 (취소)" : l.name + " 단계 완료") + "</button>") +
         (li < 2 ? '<button class="btn text" data-tab="' + LV[li + 1].key + '">' + LV[li + 1].name + " 단계로 →</button>" : "<span></span>") + "</div></section>";
@@ -505,7 +698,7 @@
     if (/공국/.test(code)) loadBasic().then(function () {
       var box = document.getElementById("basic-help"), us = (window.BASIC.units || []).filter(function (u) { return (u.stds || []).indexOf(code) >= 0; });
       if (!box || !us.length) return;
-      box.innerHTML = '<div class="cu-rel"><b>기초가 부족하면</b><span class="muted small">‘기초학력 증진 › 공통국어 따라잡기’에서 이 성취기준의 개념을 쉬운 말로 먼저 정리하고 확인 문제를 풀 수 있습니다.</span><div class="cu-go">' + cuLinks(us) + "</div></div>";
+      box.innerHTML = '<div class="cu-rel"><b>더 쉽게 배우기</b><div class="cu-go">' + cuLinks(us) + "</div></div>";
     }).catch(function () {});
   }
 
@@ -524,11 +717,12 @@
     /* 교과서·학술서처럼 주소가 없는 근거는 링크 없이 번호만 */
     return s.u ? ' <a class="src-mark" href="' + esc(s.u) + '" target="_blank" rel="noopener" title="' + esc(s.t) + '">[' + (i + 1) + "]</a>" : ' <span class="src-mark" title="' + esc(s.t) + '">[' + (i + 1) + "]</span>";
   }
+  function forSrc(s) { return T() ? s : noStd(String(s || "").replace(/^(2022 개정 국어과 교육과정(?:\([^)]*\))?).*$/, "$1")); }   /* 학생에게는 문서 이름까지만 */
   function sourcesHtml(st) {
     var S = st.sources || [];
     if (!S.length) return T() ? '<div class="sources warn-src">이 주제의 개념 설명은 아직 공식 자료와 대조 중입니다.</div>' : "";
     return '<details class="sources"><summary>근거 자료 <span class="muted small">' + S.length + "</span></summary><ol>" +
-      S.map(function (s) { return "<li>" + (s.u ? '<a href="' + esc(s.u) + '" target="_blank" rel="noopener">' + esc(s.t) + "</a>" : esc(s.t)) + (s.k ?' <span class="muted small">' + esc(s.k) + "</span>" : "") + "</li>"; }).join("") + "</ol>" + (st.checked ? '<p class="muted small">' + esc(st.checked) + " 대조</p>" : "") + "</details>";
+      S.map(function (s) { return "<li>" + (s.u ? '<a href="' + esc(s.u) + '" target="_blank" rel="noopener">' + esc(forSrc(s.t)) + "</a>" : esc(forSrc(s.t))) + (s.k ?' <span class="muted small">' + esc(forSrc(s.k)) + "</span>" : "") + "</li>"; }).join("") + "</ol>" + (st.checked ? '<p class="muted small">' + esc(st.checked) + " 대조</p>" : "") + "</details>";
   }
 
   /* 중학교: 사례·그림·영상 블록 */
@@ -897,7 +1091,7 @@
     var p = key.split(":"), a = basicArea(p[1]), lv = Number(p[2]), n = Number(p[3]);
     if (p[1] === "mas") { var mq = x.mas || {}; n = Number(String(mq.q || "").split("-").pop()) || 0; a = null; }   /* v184: 보장지도 문항 basic:mas:<Q코드> */
     var bogi = x.bogi ? (/<보기>/.test(x.st) ? "<보기> " + x.bogi : x.bogi) : "";
-    return { key: key, basic: true, mas: p[1] === "mas" ? 1 : 0, exam: p[1] === "mas" ? "보장지도 공통국어" + ((x.mas || {}).book || "") + " " + ((x.mas || {}).u || "") : basicLab(a, lv), no: n, stem: x.st, bogi: bogi, choices: x.ch, answer: x.a, explain: x.ex, pid: x.p, passage: null, orig: x.o ? 1 : 0 };
+    return { key: key, basic: true, mas: p[1] === "mas" ? 1 : 0, exam: p[1] === "mas" ? "공통국어" + ((x.mas || {}).book || "") + " " + ((x.mas || {}).u || "") : basicLab(a, lv), no: n, stem: x.st, bogi: bogi, choices: x.ch, answer: x.a, explain: x.ex, pid: x.p, passage: null, orig: x.o ? 1 : 0 };
   }
   function basicSummary(it) {
     var s = progress.solved[it.key];
@@ -906,19 +1100,17 @@
   }
   function basicCard(a) {
     var n = 0, ok = 0; ["1", "2", "3"].forEach(function (l) { (a.sets[l] || []).forEach(function (k) { n++; if (progress.solved[k] && progress.solved[k].ok) ok++; }); });
-    return '<a class="subj c-basic" href="#/basic/' + a.id + '/1"><span class="spine"></span><span class="in"><h3>' + esc(a.name) + '</h3><span class="meta">' + esc(a.desc) + "</span>" +
+    return '<a class="subj c-basic" href="#/basic/' + a.id + '/1"><span class="spine"></span><span class="in"><h3>' + esc(a.name) + "</h3>" +
       (!T() ? '<div class="bar"><i style="width:' + Math.round(ok / Math.max(1, n) * 100) + '%"></i></div>' : "") + "</span></a>";
-  }
-  function basicBanner() {
-    return '<a class="basic-banner" href="#/basic"><span class="bb-t">기초학력 증진</span><span class="bb-d">어휘 · 맞춤법 · 문장과 문법 · 읽기 · 문학 · 화법 · 작문 — 1단계부터 차근차근 · 공통국어 따라잡기</span><span class="bb-go">들어가기 →</span></a>';
   }
   /* v178: 공통국어 따라잡기 — 단원 카드, 단원 머리(알아두기·개념 정리), 단원 꼬리(이어 공부하기·출처·앞뒤 단원) */
   /* v185: 단원 묶음 — 자료집 12단원(grp 없음), 보정 자료로 더 배우기(grp "more", 13단원부터), 늘품이로 쉽게 시작하기(grp "nup", 번호 따로) */
   function cuNo(u) { return u.grp === "nup" ? "늘품이 " + u.no : u.no + "단원"; }
+  var CU_GS = [["cu", "", "공통국어 따라잡기"], ["more", "more", "더 배우기"], ["nup", "nup", "늘품이"]];   /* v186: [주소, grp, 이름] — 기초학력 첫 화면의 탭 */
   function cuGrp(g) { return (window.BASIC.units || []).filter(function (u) { return (u.grp || "") === g; }); }
   function cuCard(u) {
     var ks = u.sets["1"] || [], ok = 0; ks.forEach(function (k) { if (progress.solved[k] && progress.solved[k].ok) ok++; });
-    return '<a class="subj c-basic" href="#/basic/' + u.id + '"><span class="spine"></span><span class="in"><span class="cu-no">' + cuNo(u) + "</span><h3>" + esc(u.name) + '</h3><span class="meta">개념 ' + u.cards.length + "장 · 확인 문제 " + ks.length + "문항</span>" +
+    return '<a class="subj c-basic" href="#/basic/' + u.id + '"><span class="spine"></span><span class="in"><span class="cu-no">' + cuNo(u) + "</span><h3>" + esc(u.name) + "</h3>" +
       (!T() ? '<div class="bar"><i style="width:' + Math.round(ok / Math.max(1, ks.length) * 100) + '%"></i></div>' : "") + "</span></a>";
   }
   /* v179: 기초 영역 ↔ 공통국어 따라잡기 단원 대응(영역 화면·단원 화면·성취기준 학습 화면에서 서로 잇는다) */
@@ -928,38 +1120,36 @@
   function nupOfCu(n) { return cuGrp("nup").filter(function (u) { return (u.rel || []).indexOf(n) >= 0; }); }
   function cuLinkBtns(nos) { return cuLinks(nos.map(cuByNo).filter(Boolean)); }
   function areaOfCu(n) { return (window.BASIC.areas || []).filter(function (a) { return (AREA_CU[a.id] || []).indexOf(n) >= 0; }); }
-  function basicFlow() {
-    return '<ol class="basic-flow"><li><b>① 진단</b><span>영역마다 1단계를 풀어 보고, 많이 틀린 영역을 찾습니다.</span></li>' +
-      '<li><b>② 보충</b><span>약한 영역의 2단계와, 그 영역과 이어진 <b>공통국어 따라잡기</b> 단원에서 개념 정리를 읽고 확인 문제를 풉니다.</span></li>' +
-      '<li><b>③ 확인</b><span>3단계 학력평가 문항으로 실제 시험에서도 풀리는지 확인합니다.</span></li></ol>';
-  }
   var CU_SRC = { a: "보정 자료(진단+A형)에서 옮김", k: "학습지원교육자료집을 바탕으로 정리", r: "한글 맞춤법 규정" };
   function cuConcept(c) {
     var x = '<section class="cu-card"><h3>' + esc(c.t) + "</h3>" + (c.lead ? '<p class="cu-lead">' + esc(c.lead) + "</p>" : "");
     if (c.rows) x += '<table class="cu-t"><tbody>' + c.rows.map(function (r) { return "<tr><th>" + esc(r[0]) + "</th><td>" + esc(r[1]) + (r[2] ? '<span class="cu-ex">' + esc(r[2]) + "</span>" : "") + "</td></tr>"; }).join("") + "</tbody></table>";
     if (c.list) x += (c.listT ? '<p class="cu-lt">' + esc(c.listT) + "</p>" : "") + '<ul class="cu-l">' + c.list.map(function (l) { return "<li>" + esc(l) + "</li>"; }).join("") + "</ul>";
     if (c.p) x += c.p.map(function (t) { return '<p class="cu-p">' + esc(t) + "</p>"; }).join("");
-    return x + (c.src && CU_SRC[c.src] ? '<p class="cu-src">' + CU_SRC[c.src] + "</p>" : "") + "</section>";
+    return x + (T() && c.src && CU_SRC[c.src] ? '<p class="cu-src">' + CU_SRC[c.src] + "</p>" : "") + "</section>";
   }
-  function cuHead(u) {
-    return '<h1 class="title"><span class="cu-no big">' + cuNo(u) + "</span> " + esc(u.name) + "</h1>" + (u.full ? '<p class="muted small">자료집 단원 이름: ' + esc(u.full) + "</p>" : "") +
-      '<p class="sub"><b>이 단원을 마치면</b> ' + esc(u.goal) + "</p>" +
-      '<div class="cu-know"><b>알아두기</b>' + u.know.map(function (t) { return "<p>" + esc(t) + "</p>"; }).join("") + '' + (u.grp ? "" : '<span class="cu-src">한국교육과정평가원, 「고등학교 공통국어 학습지원교육자료집」 ' + u.no + "단원(학생용)</span>") + "</div>" +
-      '<h2 class="cu-h2">개념 정리</h2><div class="cu-cards">' + u.cards.map(cuConcept).join("") + "</div>";
+  function cuHead(u, q) {
+    var g = CU_GS.filter(function (x) { return x[1] === (u.grp || ""); })[0], ks = u.sets["1"] || [];
+    return '<div class="crumbs"><a href="#/">홈</a><i>›</i><a href="#/basic">기초학력</a><i>›</i><a href="#/basic/' + g[0] + '">' + g[2] + "</a><i>›</i>" + cuNo(u) + '</div><h1 class="title"><span class="cu-no big">' + cuNo(u) + "</span> " + esc(u.name) + "</h1>" +
+      '<nav class="sp-tabs"><a href="#/basic/' + u.id + '"' + (q ? "" : ' class="on"') + '>개념</a><a href="#/basic/' + u.id + '/q"' + (q ? ' class="on"' : "") + ">문제 <small>" + ks.length + '</small></a><span class="sp"></span>' +
+      (q ? trBtn("cuq|" + u.id, u.name + " 문제") + (asgCan() ? '<button type="button" class="btn sm line" data-asg>이것만 과제로 내기</button>' : "") : trBtn("cu|" + u.id, u.name + " 개념")) + "</nav>";
   }
-  function cuFoot(u) {
-    var L = cuGrp(u.grp || ""), i = L.indexOf(u), pv = L[i - 1], nx = L[i + 1], nup = u.grp === "nup";
-    var st = (u.stds || []).map(function (c) { var f = window.KOREAN && KOREAN.find(c); return f ? '<a class="btn sm line" href="#/learn/' + encodeURIComponent(c) + '">' + esc(c) + " " + esc(f.std.title || "") + "</a>" : ""; }).join("");
+  function cuBody(u) {
+    return vizGrid(((window.VIZ || {}).cu || {})[u.id]) + '<div class="cu-know">' + u.know.map(function (t) { return "<p>" + esc(t) + "</p>"; }).join("") + "</div>" +
+      '<div class="cu-cards">' + u.cards.map(cuConcept).join("") + '</div><div class="sp-go"><a class="btn dark" href="#/basic/' + u.id + '/q">문제 풀기</a></div>';
+  }
+  function cuFoot(u, q) {
+    var L = cuGrp(u.grp || ""), i = L.indexOf(u), pv = L[i - 1], nx = L[i + 1], nup = u.grp === "nup", tail = q ? "/q" : "";
+    var st = (u.stds || []).map(function (c) { var f = window.KOREAN && KOREAN.find(c); return f ? '<a class="btn sm line" href="#/learn/' + encodeURIComponent(c) + '">' + (T() ? esc(c) + " " : "") + esc(f.std.title || "") + "</a>" : ""; }).join("");
     var ar = (nup ? [] : areaOfCu(u.no)).map(function (x) { return '<a class="btn sm line" href="#/basic/' + x.id + '/1">' + esc(x.name) + " 1단계</a>"; }).join("");
     var np = cuLinks(nup ? (u.rel || []).map(cuByNo).filter(Boolean) : nupOfCu(u.no));
-    var note = nup ? "이 주제는 기초학력 진단-보정 시스템 「늘품이」(고등학교 1학년 B·C형 국어) ‘" + esc(u.a) + "’의 짜임을 따라 「국어의 모든 것」이 새로 쓴 것입니다." :
-      u.grp ? "이 단원은 기초학력 진단-보정 시스템 보정 자료(고등학교 진단+A형 국어) ‘" + esc(u.a) + "’의 짜임을 따라 「국어의 모든 것」이 새로 쓴 것입니다." :
-      "이 단원은 한국교육과정평가원 「고등학교 공통국어 학습지원교육자료집」 " + u.no + "단원과 기초학력 진단-보정 시스템 보정 자료 ‘" + esc(u.a) + "’를 바탕으로 했습니다. 자료집의 활동지 전체는 선생님께 받을 수 있습니다.";
-    return (np ? '<h2 class="cu-h2">' + (nup ? "공통국어 단원으로 올라가기" : "더 쉽게 시작하려면") + '</h2><p class="muted small">' + (nup ? "문제를 다 맞혔다면 같은 내용을 다루는 ‘공통국어 따라잡기’ 단원을 풀어 보세요." : "확인 문제가 어려웠다면 같은 내용을 더 쉽게 풀어 놓은 ‘늘품이’ 주제부터 읽어 보세요.") + '</p><div class="cu-go">' + np + "</div>" : "") +
-      (st ? '<h2 class="cu-h2">이어서 공부하기</h2><p class="muted small">이 단원과 이어지는 성취기준 학습 화면입니다. 개념 설명과 기출 문제를 더 볼 수 있습니다.</p><div class="cu-go">' + st + "</div>" : "") +
-      (ar ? '<h2 class="cu-h2">기초부터 다지려면</h2><p class="muted small">확인 문제가 어려웠다면 이 단원과 이어지는 기초 영역을 1단계부터 풀어 보세요.</p><div class="cu-go">' + ar + "</div>" : "") +
-      '<p class="cu-note">' + note + "</p>" +
-      '<div class="basic-next">' + (pv ? '<a class="btn line" href="#/basic/' + pv.id + '">← ' + cuNo(pv) + "</a>" : '<a class="btn line" href="#/basic">단원 목록</a>') + (nx ? '<a class="btn dark" href="#/basic/' + nx.id + '">' + cuNo(nx) + " " + esc(nx.name) + " →</a>" : '<a class="btn dark" href="#/basic">단원 목록</a>') + "</div>";
+    var easy = (nup ? "" : np) + ar, up = (nup ? np : "") + st;
+    var note = nup ? "기초학력 진단-보정 시스템 「늘품이」(고등학교 1학년 B·C형 국어) ‘" + esc(u.a) + "’의 짜임을 따라 새로 씀" :
+      u.grp ? "기초학력 진단-보정 시스템 보정 자료(고등학교 진단+A형 국어) ‘" + esc(u.a) + "’의 짜임을 따라 새로 씀" :
+      "한국교육과정평가원 「고등학교 공통국어 학습지원교육자료집」 " + u.no + "단원, 기초학력 진단-보정 시스템 보정 자료 ‘" + esc(u.a) + "’";
+    return (easy || up ? '<div class="cu-rel">' + (easy ? '<div class="cu-go"><b>더 쉽게</b>' + easy + "</div>" : "") + (up ? '<div class="cu-go"><b>더 깊게</b>' + up + "</div>" : "") + "</div>" : "") +
+      '<details class="sources"><summary>근거 자료</summary><p>' + note + "</p></details>" +
+      '<div class="basic-next">' + (pv ? '<a class="btn line" href="#/basic/' + pv.id + tail + '">← ' + cuNo(pv) + "</a>" : '<a class="btn line" href="#/basic/' + CU_GS.filter(function (x) { return x[1] === (u.grp || ""); })[0][0] + '">목록</a>') + (nx ? '<a class="btn line" href="#/basic/' + nx.id + tail + '">' + cuNo(nx) + " " + esc(nx.name) + " →</a>" : '<a class="btn line" href="#/basic">목록</a>') + "</div>";
   }
   /* ───────── v182: 오늘의 5문항 · 내 진단 결과 ─────────
      기초학력 영역의 1·2단계 문항만 쓴다(따라잡기 단원, 3단계 학력평가는 빼고 — 5분 안에 풀 수 있게).
@@ -1007,18 +1197,13 @@
     return '<div class="td-week" aria-label="지난 7일">' + out + "</div>";
   }
   function todayEntry() {
-    if (T()) return '<div class="td-entry"><a class="td-card" href="#/basic/today"><b>오늘의 5문항</b><span>학생에게는 날마다 다섯 문제가 골라져 나옵니다. 틀린 문제는 며칠 뒤 다시 나옵니다. (미리 보기)</span></a>' +
-      '<a class="td-card" href="#/basic/me"><b>내 진단 결과</b><span>학생이 영역별로 얼마나 풀고 맞혔는지, 다음에 무엇을 하면 좋은지 보는 화면입니다. (미리 보기)</span></a></div>';
-    var st = todayState(todaySet()), sk = todayStreak(), D = basicDiag(), fin = D.filter(function (x) { return x.st !== "none" && x.st !== "ing"; }).length;
-    return '<div class="td-entry"><a class="td-card" href="#/basic/today"><b>오늘의 5문항</b><span>' + (st.done >= st.n ? "오늘 다섯 문제를 다 풀었습니다 · 맞힌 문제 " + st.ok + "개" : st.done ? "오늘 " + st.done + " / " + st.n + " · 이어서 풀기" : "하루 5분, 다섯 문제만 풉니다") + (sk > 1 ? " · 이어서 " + sk + "일째" : "") + "</span>" + cellsHtml(st.cells) + "</a>" +
-      '<a class="td-card" href="#/basic/me"><b>내 진단 결과</b><span>진단을 마친 영역 ' + fin + " / " + D.length + " · 약한 영역과 다음에 할 것 보기</span></a></div>";
+    var st = T() ? null : todayState(todaySet());
+    return '<div class="td-entry"><a class="td-card" href="#/basic/today"><b>오늘의 5문항</b>' + (st ? cellsHtml(st.cells) : "") + '</a><a class="td-card" href="#/basic/me"><b>내 진단 결과</b></a></div>';
   }
   function todayHead(set) {
     var st = todayState(set), sk = todayStreak(), dd = set.d.split("-");
-    var msg = T() ? "교사용 보기에서는 풀어도 기록되지 않습니다. 학생에게 나오는 문항을 미리 봅니다." :
-      st.done >= st.n ? "오늘 다섯 문제를 다 풀었습니다. 맞힌 문제 " + st.ok + "개" + (st.ok < st.n ? " — 틀린 문제는 해설을 읽어 두세요. 며칠 뒤 다시 나옵니다." : " — 잘했습니다.") :
-      st.done ? "남은 문제 " + (st.n - st.done) + "개" : "하루 5분, 다섯 문제만 풉니다. 틀렸던 문제는 다음 날부터 다시 나옵니다.";
-    return '<p class="sub">' + Number(dd[1]) + "월 " + Number(dd[2]) + "일 · " + msg + "</p>" +
+    var msg = T() ? "교사용 보기(기록되지 않음)" : st.done >= st.n ? "맞힌 문제 " + st.ok + "개" : "";
+    return '<p class="sub">' + Number(dd[1]) + "월 " + Number(dd[2]) + "일" + (msg ? " · " + msg : "") + "</p>" +
       '<div class="td-bar"><span class="td-n"><b>' + st.done + "</b> / " + st.n + "</span>" + cellsHtml(st.cells, "big") + (sk ? '<span class="td-sk">이어서 <b>' + sk + "</b>일째</span>" : "") + todayWeek() + "</div>" +
       (st.done >= st.n && !T() ? '<div class="td-done"><a class="btn dark" href="#/basic/me">내 진단 결과 보기</a><a class="btn line" href="#/wrong">오답 노트</a><a class="btn line" href="#/basic">영역별로 더 풀기</a></div>' : "");
   }
@@ -1036,9 +1221,9 @@
       var it = basicItem(k); if (!it) return "";
       return basicSummary(it).replace('class="kq hp-exam" open', 'class="kq with-p" open').replace('<span class="src">', '<span class="src">' + (set.re && set.re[k] ? '<b class="td-re">다시 만나기</b>' : ""));
     }).join("");
-    h(shell("basic", '<main class="wrap"><div class="crumbs"><a href="#/">홈</a><i>›</i><a href="#/basic">기초학력 증진</a><i>›</i>오늘의 5문항</div><h1 class="title">오늘의 5문항</h1><div id="tdHead"></div>' +
+    h(shell("basic", '<main class="wrap"><div class="crumbs"><a href="#/">홈</a><i>›</i><a href="#/basic">기초학력</a><i>›</i>오늘의 5문항</div><h1 class="title">오늘의 5문항</h1><div id="tdHead"></div>' +
       (list ? '<div class="kq-list td-list">' + list + "</div>" : '<div class="fav-empty"><b>오늘 풀 문항을 고르지 못했습니다.</b>영역별 문제를 먼저 풀어 보세요.</div>') +
-      '<div class="basic-next"><a class="btn line" href="#/basic">기초학력 증진</a><a class="btn line" href="#/basic/me">내 진단 결과</a></div></main>'));
+      '<div class="basic-next"><a class="btn line" href="#/basic">기초학력</a><a class="btn line" href="#/basic/me">내 진단 결과</a></div></main>'));
     todayPaint();
     $app.querySelectorAll(".kq").forEach(function (d) { openKq(d); d.addEventListener("toggle", function () { if (d.open) openKq(d); }); });
   }
@@ -1068,66 +1253,59 @@
     var D = basicDiag(), nx = basicNext(D), sk = todayStreak(), cnt = { good: 0, mid: 0, weak: 0, fin: 0 };
     D.forEach(function (x) { if (cnt[x.st] != null) { cnt[x.st]++; cnt.fin++; } });
     var cell = function (s) { return '<td><div class="dg-c">' + cellsHtml(s.cells) + '<span class="small">' + (s.done ? s.ok + " / " + s.n : "–") + "</span></div></td>"; };
-    var html = '<main class="wrap"><div class="crumbs"><a href="#/">홈</a><i>›</i><a href="#/basic">기초학력 증진</a><i>›</i>내 진단 결과</div><h1 class="title">내 진단 결과</h1>' +
-      '<p class="sub">' + (T() ? "교사용 보기에서는 풀이가 기록되지 않아 빈 화면으로 보입니다. 학생에게는 자기 기록이 보입니다." : "영역마다 1단계 여섯 문제로 진단합니다. 다섯 개 이상 맞히면 ‘탄탄’, 세 개 이하이면 ‘보충’입니다.") + "</p>" +
+    var html = '<main class="wrap"><div class="crumbs"><a href="#/">홈</a><i>›</i><a href="#/basic">기초학력</a><i>›</i>내 진단 결과</div><h1 class="title">내 진단 결과</h1>' +
       '<div class="grid g4 dg-stats"><div class="stat"><div class="v">' + cnt.fin + ' <small>/ ' + D.length + '</small></div><div class="l">진단을 마친 영역</div></div><div class="stat"><div class="v">' + cnt.good + '</div><div class="l">탄탄한 영역</div></div><div class="stat"><div class="v">' + cnt.weak + '</div><div class="l">보충이 필요한 영역</div></div><div class="stat"><div class="v">' + sk + ' <small>일</small></div><div class="l">오늘의 5문항 이어서</div></div></div>' +
-      '<section class="dg-next"><p class="dg-nl">다음에 할 것</p><h2>' + esc(nx.t) + "</h2><p>" + esc(nx.d) + '</p><div class="cu-go">' + nx.b.map(function (b) { return '<a class="btn ' + (b[2] ? "dark" : "line") + '" href="' + b[0] + '">' + esc(b[1]) + "</a>"; }).join("") + (nx.cu && window.BASIC.units ? cuLinkBtns(nx.cu) : "") + "</div></section>" +
+      '<section class="dg-next"><h2>' + esc(nx.t) + '</h2><div class="cu-go">' + nx.b.map(function (b) { return '<a class="btn ' + (b[2] ? "dark" : "line") + '" href="' + b[0] + '">' + esc(b[1]) + "</a>"; }).join("") + (nx.cu && window.BASIC.units ? cuLinkBtns(nx.cu) : "") + "</div></section>" +
       '<h2 class="h2">영역별 결과</h2><div class="scroll"><table class="tbl dg-t"><thead><tr><th>영역</th><th>진단</th><th>1단계</th><th>2단계</th><th>3단계</th><th></th></tr></thead><tbody>' +
       D.map(function (x) {
         var lv = x.s[0].done < x.s[0].n ? 1 : x.s[1].done < x.s[1].n ? 2 : 3;
         return '<tr><td><a href="#/basic/' + x.a.id + '/1"><b>' + esc(x.a.name) + '</b></a></td><td><span class="dg-chip ' + x.st + '">' + DG_LAB[x.st] + "</span></td>" + cell(x.s[0]) + cell(x.s[1]) + cell(x.s[2]) + '<td><a class="btn sm line" href="#/basic/' + x.a.id + "/" + lv + '">' + lv + "단계 풀기</a></td></tr>";
       }).join("") + '</tbody></table></div><p class="muted small dg-key">' + cellsHtml(["o"]) + " 맞힘 " + cellsHtml(["x"]) + " 틀림 " + cellsHtml([""]) + " 아직 안 풂 · 기록은 이 기기에 저장됩니다.</p>" +
-      '<div class="basic-next"><a class="btn line" href="#/basic">기초학력 증진</a><a class="btn dark" href="#/basic/today">오늘의 5문항 →</a></div></main>';
+      '<div class="basic-next"><a class="btn line" href="#/basic">기초학력</a><a class="btn dark" href="#/basic/today">오늘의 5문항 →</a></div></main>';
     h(shell("basic", html));
   }
   function viewBasic(aid, lv) {
-    document.title = "기초학력 증진 · 국어의 모든 것";
+    document.title = "기초학력 · 국어의 모든 것";
     h(shell("basic", '<main class="wrap"><div class="loading">불러오는 중…</div></main>'));
     loadBasic().then(function () {
       if (aid === "today") return viewBasicToday();
       if (aid === "me") return viewBasicMe();
-      var B = window.BASIC, a = aid ? basicArea(aid) : null;
-      var crumbs = '<div class="crumbs"><a href="#/">홈</a><i>›</i>' + (a ? '<a href="#/basic">기초학력 증진</a><i>›</i>' + esc(a.name) : "기초학력 증진") + "</div>";
+      var B = window.BASIC, grp = CU_GS.filter(function (x) { return x[0] === aid && cuGrp(x[1]).length; })[0], a = aid && !grp ? basicArea(aid) : null;
+      var crumbs = '<div class="crumbs"><a href="#/">홈</a><i>›</i>' + (a ? '<a href="#/basic">기초학력</a><i>›</i>' + esc(a.name) : "기초학력") + "</div>";
       if (!a) {
-        var html = '<main class="wrap">' + crumbs + '<h1 class="title">기초학력 증진</h1>' +
-          '<p class="sub">국어의 기초가 부족한 학생을 위한 문제입니다. 영역마다 세 단계로, 쉬운 것부터 차근차근 올라갑니다.</p>' +
-          todayEntry() +
-          (B.units && B.units.length ? basicFlow() : "") +
-          '<div class="basic-lv">' + B.levels.map(function (l) { return '<div><b>' + esc(l.name) + " · " + esc(l.title) + "</b><span>" + esc(l.desc) + "</span></div>"; }).join("") + "</div>" +
-          '<div class="grid ' + (B.areas.length > 6 ? "g4" : "g3") + '">' + B.areas.map(basicCard).join("") + "</div>" +
-          (B.units && B.units.length ? '<h2 class="cu-h" id="cu">공통국어 따라잡기</h2><p class="sub">고등학교 공통국어에서 꼭 알아야 할 열두 단원을 ‘알아두기 → 개념 정리 → 확인 문제’ 차례로 따라갑니다. 한국교육과정평가원 「고등학교 공통국어 학습지원교육자료집」의 단원 체계를 따랐습니다.</p>' +
-            '<div class="grid g3">' + cuGrp("").map(cuCard).join("") + "</div>" : "") +
-          (cuGrp("more").length ? '<h3 class="cu-h3">더 배우기</h3><p class="sub">열두 단원에서 다루지 않은 공통국어 주제입니다. 기초학력 진단-보정 시스템 보정 자료의 주제를 따라 새로 썼습니다.</p><div class="grid g3">' + cuGrp("more").map(cuCard).join("") + "</div>" : "") +
-          (cuGrp("nup").length ? '<h3 class="cu-h3">늘품이로 쉽게 시작하기</h3><p class="sub">단원이 어려우면 여기서 시작하세요. 꼭 필요한 개념만 쉬운 말로 풀고, 짧은 문제로 확인합니다.</p><div class="grid g3">' + cuGrp("nup").map(cuCard).join("") + "</div>" : "") + "</main>";
+        var gt = [["", "영역별"]].concat(CU_GS.filter(function (x) { return cuGrp(x[1]).length; }).map(function (x) { return [x[0], x[2]]; }));
+        var html = '<main class="wrap">' + crumbs + '<h1 class="title">기초학력</h1>' + todayEntry() +
+          '<nav class="sp-tabs">' + gt.map(function (x) { return '<a href="#/basic' + (x[0] ? "/" + x[0] : "") + '"' + (x[0] === (grp ? grp[0] : "") ? ' class="on"' : "") + ">" + x[1] + "</a>"; }).join("") + "</nav>" +
+          '<div class="grid g4">' + (grp ? cuGrp(grp[1]).map(cuCard) : B.areas.map(basicCard)).join("") + "</div></main>";
         return h(shell("basic", html));
       }
       if (a.unit) {
-        var keysU = a.sets["1"] || [], htmlU = '<main class="wrap">' + '<div class="crumbs"><a href="#/">홈</a><i>›</i><a href="#/basic">기초학력 증진</a><i>›</i><a href="#/basic">공통국어 따라잡기</a><i>›</i>' + cuNo(a) + "</div>" + cuHead(a);
+        var asgU = /(?:^|&)asg=1/.test(location.hash.split("?")[1] || ""), isQ = lv === "q" || asgU;   /* v186: 개념과 문제를 나눈다(선생님 화면의 '과제 만들기'에서 온 주소는 문제 쪽) */
+        var keysU = a.sets["1"] || [], htmlU = '<main class="wrap">' + cuHead(a, isQ);
+        if (!isQ) return h(shell("basic", htmlU + cuBody(a) + cuFoot(a) + "</main>"));
         var segsU = [], curU = null;
         keysU.forEach(function (k) {
           var it = basicItem(k);
           if (it.pid) { if (curU && curU.pid === it.pid) curU.items.push(it); else { curU = { pid: it.pid, items: [it] }; segsU.push(curU); } }
           else { curU = null; segsU.push({ pid: null, items: [it] }); }
         });
-        htmlU += '<h2 class="cu-h2">확인 문제 <small>' + keysU.length + "문항</small></h2>" +
-          (asgCan() ? '<div class="asg-bar"><button type="button" class="btn line" data-asg>이 단원 문항을 과제로 내기</button><span class="small muted">학생은 위쪽 ‘과제’ 탭에서 풀어 제출합니다</span></div>' : "");
         segsU.forEach(function (sg) {
           var q = sg.items.map(basicSummary).join("");
           if (sg.pid) { var p = B.passages[sg.pid]; htmlU += '<section class="hp-set"><div class="hp-p"><div class="hp-ph fav"><span>' + esc(p.title) + "</span>" + fav("hak", "basic:" + sg.pid) + '</div><div class="ptext' + (p.poem ? " poem" : "") + '">' + bank(speakers(p.text)) + '</div></div><div class="hp-items">' + q + "</div></section>"; }
           else htmlU += '<section class="hp-solo">' + q + "</section>";
         });
-        h(shell("basic", htmlU + cuFoot(a) + "</main>"));
+        h(shell("basic", htmlU + cuFoot(a, 1) + "</main>"));
         $app.querySelectorAll(".kq").forEach(function (d) { openKq(d); });
         var abU = $app.querySelector("[data-asg]"); if (abU) abU.onclick = function () { asgGo(asgFromKeys(keysU), cuNo(a) + " 문항", { title: "공통국어 따라잡기 " + cuNo(a), msg: "‘불휘 기픈 남ᄀᆞᆫ’ 기초학력 증진의 ‘공통국어 따라잡기 " + cuNo(a) + "’에서 개념 정리를 먼저 읽고 풀어 보세요." }); };
         return;
       }
       lv = Number(lv) || 1; if (lv < 1 || lv > 3) lv = 1;
-      var L = B.levels[lv - 1], keys = a.sets[String(lv)] || [];
-      var head = '<main class="wrap">' + crumbs + '<h1 class="title">' + esc(a.name) + '</h1><p class="sub">' + esc(a.desc) + "</p>" +
-        '<nav class="area-tabs">' + B.levels.map(function (l) { return '<a href="#/basic/' + a.id + "/" + l.lv + '"' + (l.lv === lv ? ' class="on"' : "") + ">" + esc(l.name) + " <small>" + esc(l.title) + "</small></a>"; }).join("") + "</nav>" +
-        '<p class="muted small">' + esc(L.desc) + "</p>";
+      var keys = a.sets[String(lv)] || [];
+      var head = '<main class="wrap">' + crumbs + '<h1 class="title">' + esc(a.name) + "</h1>" +
+        '<nav class="sp-tabs">' + B.levels.map(function (l) { return '<a href="#/basic/' + a.id + "/" + l.lv + '"' + (l.lv === lv ? ' class="on"' : "") + ">" + esc(l.name) + " <small>" + esc(l.title) + '</small></a>'; }).join("") + '<span class="sp"></span>' + trBtn("ar|" + a.id + "|" + lv, a.name + " " + lv + "단계") + "</nav>" +
+        (lv === 1 && vz(((window.VIZ || {}).area || {})[a.id]) ? '<div class="vz-one">' + vizFig(VIZ.area[a.id], 1) + "</div>" : "");
       var cuB = B.units && AREA_CU[a.id] ? cuLinkBtns(AREA_CU[a.id]) : "";
-      if (cuB) head += '<div class="cu-rel"><b>공통국어에서는</b><span class="muted small">이 영역과 이어지는 ‘공통국어 따라잡기’ 단원입니다. 개념 정리부터 다시 읽어 보세요.</span><div class="cu-go">' + cuB + "</div></div>";
+      var foot = cuB ? '<div class="cu-rel"><div class="cu-go"><b>개념 보기</b>' + cuB + "</div></div>" : "";
       if (lv < 3) {
         var segs = [], cur = null;
         keys.forEach(function (k) {
@@ -1141,7 +1319,7 @@
           if (sg.pid) { var p = B.passages[sg.pid]; html2 += '<section class="hp-set"><div class="hp-p"><div class="hp-ph fav"><span>' + esc(p.title) + "</span>" + fav("hak", "basic:" + sg.pid) + '</div><div class="ptext' + (p.poem ? " poem" : "") + '">' + bank(p.text) + '</div></div><div class="hp-items">' + q + "</div></section>"; }
           else html2 += '<section class="hp-solo">' + q + "</section>";
         });
-        h(shell("basic", html2 + basicNav(a, lv) + "</main>"));
+        h(shell("basic", html2 + foot + basicNav(a, lv) + "</main>"));
         $app.querySelectorAll(".kq").forEach(function (d) { openKq(d); });
         return;
       }
@@ -1154,7 +1332,7 @@
           html3 += sg.p ? '<section class="hp-set"><div class="hp-p pfig-wrap">' + hpHead(sg.p) + hpPassageHtml(sg.p, sg.p.range + "번 지문") + '</div><div class="hp-items">' + hpItemsHtml(sg.items) + "</div></section>" :
             '<section class="hp-solo">' + hpItemsHtml(sg.items) + "</section>";
         });
-        h(shell("basic", html3 + basicNav(a, lv) + "</main>"));
+        h(shell("basic", html3 + foot + basicNav(a, lv) + "</main>"));
         bindPfig($app);
         $app.querySelectorAll(".kq").forEach(function (d) { openKq(d); });
       }).catch(function (e) { toast(e.message); });
@@ -1168,8 +1346,8 @@
   /* ───────── 학력평가: 회차 목록 · 시험지 ───────── */
   function viewHpList(g) {
     document.title = "고" + g + " 학력평가 · 국어의 모든 것";
-    var head = '<main class="wrap"><div class="crumbs"><a href="#/">홈</a><i>›</i><a href="#/school/high">고등학교</a><i>›</i>고' + g + ' 학력평가</div><h1 class="title">고' + g + " 학력평가</h1>";
-    h(shell("high", head + '<div class="kq-empty">불러오는 중…</div></main>'));
+    var head = '<main class="wrap"><div class="crumbs"><a href="#/">홈</a><i>›</i><a href="#/practice">문제</a><i>›</i>고' + g + ' 학력평가</div><h1 class="title">고' + g + " 학력평가</h1>";
+    h(shell("practice", head + '<div class="kq-empty">불러오는 중…</div></main>'));
     HP.load().then(function () {
       var L = HP.exams(g).filter(function (e) { return !(g === 1 && e.m === 3); });
       var years = [], months = [];
@@ -1182,8 +1360,8 @@
             return "<td>" + (e ? '<a class="btn sm line" href="#/hp/' + g + "/" + e.id + '">' + m + "월" + (e.nf ? " <small>새 체제</small>" : "") + "</a>" : '<span class="muted">-</span>') + "</td>";
           }).join("") + "</tr>";
         }).join("") + "</tbody></table></div>";
-      var note = g === 1 ? '<p class="muted small">고1 3월 학력평가는 중학교 성취기준에 해당해 <a href="#/school/middle">중학교</a> 주제의 심화·발전 단계에 넣었습니다.</p>' : "";
-      h(shell("high", head + t + note + '<p class="muted small">새 체제: 2028학년도 수능(선택 과목 없음)과 같은 문항 배치</p></main>'));
+      var note = g === 1 ? '<p class="muted small">고1 3월 학력평가는 중학교 성취기준에 해당해 <a href="#/subject/ms-korean">중학교</a> 주제의 심화·발전 단계에 넣었습니다.</p>' : "";
+      h(shell("practice", head + t + note + '<p class="muted small">새 체제: 2028학년도 수능(선택 과목 없음)과 같은 문항 배치</p></main>'));
     }).catch(function (e) { toast(e.message); });
   }
   function viewHpExam(id) {
@@ -1191,7 +1369,7 @@
       var e = HP.exam(id); if (!e) return notFound();
       document.title = HP.name(e) + " · 국어의 모든 것";
       var qm = /(?:^|&)s=([^&]*)/.exec(location.hash.split("?")[1] || ""), qs = qm ? decodeURIComponent(qm[1]) : "", sel = e.g === 3 ? (qs === "언매" ? "언매" : "화작") : "";   /* v177: ?asg=1 이 붙어도 */
-      var html = '<main class="wrap"><div class="crumbs"><a href="#/">홈</a><i>›</i><a href="#/school/high">고등학교</a><i>›</i><a href="#/hp/' + e.g + '">고' + e.g + " 학력평가</a><i>›</i>" + e.y + "년 " + e.m + "월</div>" +
+      var html = '<main class="wrap"><div class="crumbs"><a href="#/">홈</a><i>›</i><a href="#/practice">문제</a><i>›</i><a href="#/hp/' + e.g + '">고' + e.g + " 학력평가</a><i>›</i>" + e.y + "년 " + e.m + "월</div>" +
         '<h1 class="title">' + esc(HP.name(e)) + "</h1><p class=\"muted small\">" + esc(e.org) + " 주관 · 원본 문제지에서 글자로 옮김(그림·표는 원본 그림)" + (e.nf ? " · 새 체제(2028학년도 수능 배치)" : "") + "</p>";
       if (e.g === 3) html += '<nav class="area-tabs"><a href="#/hp/3/' + id + '?s=화작"' + (sel === "화작" ? ' class="on"' : "") + '>화법과 작문</a><a href="#/hp/3/' + id + '?s=언매"' + (sel === "언매" ? ' class="on"' : "") + ">언어와 매체</a></nav>";
       var skip = sel === "화작" ? "언어와 매체" : sel === "언매" ? "화법과 작문" : null;
@@ -1213,12 +1391,12 @@
         html += sg.p ? '<section class="hp-set"><div class="hp-p pfig-wrap">' + hpHead(sg.p) + hpPassageHtml(sg.p, sg.p.range + "번 지문") + '</div><div class="hp-items">' + q + "</div></section>" :
           '<section class="hp-solo">' + q + "</section>";
       });
-      if (asgCan()) html = html.replace("</h1>", '</h1><div class="asg-bar"><button type="button" class="btn line" data-asg>이 시험지를 과제로 내기</button><span class="small muted">' + (sel ? sel + " 문항으로 냅니다 · " : "") + "학생은 위쪽 ‘과제’ 탭에서 풀어 제출합니다</span></div>");
-      h(shell("high", html + "</main>"));
+      if (asgCan()) html = html.replace("</h1>", '</h1><div class="asg-bar"><button type="button" class="btn sm line" data-asg>이것만 과제로 내기</button>' + trBtn("hp|" + e.id + "|" + sel, e.y + "년 " + e.m + "월 고" + e.g + (sel ? "(" + sel + ")" : "")) + "</div>");
+      h(shell("practice", html + "</main>"));
       bindPfig($app);
       $app.querySelectorAll(".kq").forEach(function (d) { d.addEventListener("toggle", function () { if (d.open) openKq(d); }); openKq(d); });
       var ab = $app.querySelector("[data-asg]");
-      if (ab) ab.onclick = function () { asgGo(asgFromKeys(e.order.filter(function (k) { return !/~/.test(k.split("||")[2]) && !(skip && k.indexOf("||" + skip + "||") > 0); })), "이 시험지", { title: e.y + "년 " + e.m + "월 고" + e.g + " 학력평가" + (sel ? "(" + sel + ")" : "") }); };
+      if (ab) ab.onclick = function () { asgGo(asgFromKeys(hpKeys(e, sel)), "이 시험지", { title: e.y + "년 " + e.m + "월 고" + e.g + " 학력평가" + (sel ? "(" + sel + ")" : "") }); };
     }).catch(function (er) { toast(er.message); });
   }
 
@@ -1277,7 +1455,7 @@
   }
   function favPaint(loading) {
     var rows = favRows(), n = KFAV.count("hak sn");
-    var html = '<main class="wrap"><div class="crumbs"><a href="#/">홈</a><i>›</i>지문 즐겨찾기</div>' +
+    var html = '<main class="wrap"><div class="crumbs"><a href="#/">홈</a><i>›</i><a href="#/practice">문제</a><i>›</i>지문 즐겨찾기</div>' +
       '<div class="fav-top"><div><h1 class="title">지문 즐겨찾기</h1><p class="sub">' + (rows.length ? "지문 " + rows.length + "개 · 줄을 누르면 그 지문과 문항만 열립니다." : "자주 볼 지문을 모아 두는 곳입니다.") + "</p></div>" +
       (rows.length > 1 ? '<label class="fav-sort">차례 <select id="favBy"><option value="new"' + (favBy === "new" ? " selected" : "") + '>넣은 순</option><option value="exam"' + (favBy === "exam" ? " selected" : "") + ">최신 시험 순</option></select></label>" : "") + "</div>";
     if (rows.length) html += '<ul class="favl">' + rows.map(function (r) {
@@ -1303,7 +1481,7 @@
   /* 그 지문과 문항만 */
   function viewFavOne(ns, key) {
     var head = function (name, sub) {
-      return '<main class="wrap"><div class="crumbs"><a href="#/">홈</a><i>›</i><a href="#/fav">지문 즐겨찾기</a><i>›</i>' + esc(name) + '</div><h1 class="title">' + esc(name) + '</h1>' +
+      return '<main class="wrap"><div class="crumbs"><a href="#/">홈</a><i>›</i><a href="#/practice">문제</a><i>›</i><a href="#/fav">지문 즐겨찾기</a><i>›</i>' + esc(name) + '</div><h1 class="title">' + esc(name) + '</h1>' +
         '<div class="fav-one"><a class="btn sm line" href="#/fav">← 즐겨찾기로</a>' + (sub || "") + "</div>";
     };
     var done = function (active, html) {
@@ -1398,9 +1576,9 @@
     document.title = "모아 풀기 · 국어의 모든 것";
     bkPaint();
     var keys = BK.slice(), q = function (pr) { return pr.then(null, function () { return null; }); }, need = [];
-    var head = function (sub) { return '<main class="wrap set-run"><div class="crumbs"><a href="#/">홈</a><i>›</i>모아 풀기</div><h1 class="title">모아 풀기</h1><p class="sub">' + sub + "</p>"; };
-    if (!keys.length) return h(shell("", head("여러 문항을 모아 한 화면에서 푸는 곳입니다.") + '<div class="fav-empty"><b>담은 문항이 없습니다.</b>문항 아래의 ‘＋ 담기’를 누르면 여기에 모입니다.</div></main>'));
-    h(shell("", head(keys.length + "문항") + '<div class="kq-empty">불러오는 중…</div></main>'));
+    var head = function (sub) { return '<main class="wrap set-run"><div class="crumbs"><a href="#/">홈</a><i>›</i><a href="#/practice">문제</a><i>›</i>모아 풀기</div><h1 class="title">모아 풀기</h1><p class="sub">' + sub + "</p>"; };
+    if (!keys.length) return h(shell("set", head("여러 문항을 모아 한 화면에서 푸는 곳입니다.") + '<div class="fav-empty"><b>담은 문항이 없습니다.</b>문항 아래의 ‘＋ 담기’를 누르면 여기에 모입니다.</div></main>'));
+    h(shell("set", head(keys.length + "문항") + '<div class="kq-empty">불러오는 중…</div></main>'));
     var hk = keys.filter(isHpKey);
     if (keys.some(isBasicKey)) need.push(q(loadBasic()));
     if (hk.length) need.push(q(HP.load().then(function () { return HP.loadFor(hk); })));
@@ -1419,9 +1597,9 @@
         var g = { pk: pk, kind: kind, items: [it] }; segs.push(g); if (pk) byP[pk] = g;
       });
       var n = segs.reduce(function (x, g) { return x + g.items.length; }, 0);
-      if (!n) return h(shell("", head("담은 문항") + '<div class="kq-empty">문항 자료를 불러오지 못했습니다.</div></main>'));
+      if (!n) return h(shell("set", head("담은 문항") + '<div class="kq-empty">문항 자료를 불러오지 못했습니다.</div></main>'));
       var html = head(n + "문항 · 답을 모두 고른 뒤 맨 아래 ‘채점하기’를 누르세요. 다 풀어야 채점됩니다.");
-      if (asgCan()) html += '<div class="asg-bar"><button type="button" class="btn line" data-asg>담은 문항으로 과제 내기</button><span class="small muted">학력평가·평가원 기출·기초학력 문항을 함께 낼 수 있습니다. 학생은 위쪽 ‘과제’ 탭에서 풀어 제출합니다</span></div>';
+      if (asgCan()) html += '<div class="asg-bar"><button type="button" class="btn line" data-asg>이것만 과제로 내기</button>' + trBtn("bk", "담은 문항") + "</div>";
       segs.forEach(function (g) {
         var qs = g.items.map(function (it) {
           if (it.basic) return basicSummary(it);
@@ -1437,7 +1615,7 @@
         html += '<section class="hp-set"><div class="hp-p pfig-wrap">' + left + '</div><div class="hp-items">' + qs + "</div></section>";
       });
       html += '<div class="set-foot"><span id="setNote"></span><button type="button" class="btn dark" id="setGo">채점하기</button></div></main>';
-      h(shell("", html)); bindPfig($app); bkPaint();
+      h(shell("set", html)); bindPfig($app); bkPaint();
       var ab = $app.querySelector("[data-asg]"); if (ab) ab.onclick = function () { asgGo(asgFromKeys(keys), "담은 문항"); };
       var ds = [].slice.call($app.querySelectorAll(".set-run .kq")), done = false, note = document.getElementById("setNote"), go = document.getElementById("setGo");
       ds.forEach(function (d) { d.addEventListener("toggle", function () { if (d.open) openKq(d); }); d.open = true; openKq(d); });
@@ -1529,12 +1707,12 @@
     var lv = { b: 0, a: 0, e: 0 }, full = 0, ok = 0, tried = 0;
     K.all().forEach(function (r) { var d = doneOf(r.std.code); if (d.b) lv.b++; if (d.a) lv.a++; if (d.e) lv.e++; if (d.b && d.a && d.e) full++; });
     Object.keys(progress.solved || {}).forEach(function (k) { tried++; if (progress.solved[k].ok) ok++; });
-    var html = '<main class="wrap"><h1 class="title">내 학습</h1><p class="sub">단계별로 완료한 주제와 기출 풀이 기록입니다.</p><div class="grid g4">' +
+    var html = '<main class="wrap"><h1 class="title">내 학습</h1><div class="grid g4">' +
       '<div class="stat"><div class="v">' + full + '</div><div class="l">세 단계 모두 마친 주제</div></div>' +
       '<div class="stat"><div class="v" style="color:var(--basic)">' + lv.b + " · " + '<span style="color:var(--adv)">' + lv.a + "</span> · " + '<span style="color:var(--ext)">' + lv.e + '</span></div><div class="l">기본 · 심화 · 발전 완료</div></div>' +
       '<div class="stat"><div class="v">' + tried + '</div><div class="l">풀어 본 기출</div></div>' +
       '<div class="stat"><div class="v">' + (tried ? Math.round(ok / tried * 100) : 0) + '%</div><div class="l">기출 정답률</div></div></div>' +
-      '<p style="margin:16px 0 0"><a class="btn line" href="#/wrong">오답 노트 · 틀린 문항 ' + wrongKeys().length + '개</a></p>' +
+      '<p style="margin:16px 0 0"><a class="btn line" href="#/wrong">오답 노트 · 틀린 문항 ' + wrongKeys().length + '개</a> <a class="btn line" href="#/basic/me">기초학력 진단</a> <a class="btn line" href="#/mas/diag">최소 성취수준 결과</a> <a class="btn line" href="#/fav">즐겨찾기</a></p>' +
       '<h2 class="h2">과목별 진도</h2><div class="scroll"><table class="tbl"><thead><tr><th>과목</th><th>구분</th><th class="n">주제</th><th style="width:40%">진도</th></tr></thead><tbody>' +
       K.SUBJECTS.filter(function (s) { return s.count; }).map(function (s) {
         var p = subjPct(s);
@@ -1938,8 +2116,8 @@
       }); });
       return '<tr><td><a href="#/subject/' + s.id + '"><b>' + esc(s.name) + "</b></a></td><td>" + esc(s.kind) + '</td><td class="n">' + s.areas.length + '</td><td class="n">' + n + '</td><td class="n">' + (s.school === "middle" ? media : "기출 자동") + '</td><td class="n">' + (n ? v + "/" + n : "-") + "</td></tr>";
     }).join("");
-    var html = '<main class="wrap"><h1 class="title">교사 자료실</h1>' +
-      '<p class="sub">학습 화면에서 성취기준 확인, <b>이 화면으로 수업 열기</b>(수업 코드), <b>학습지 인쇄</b>(답 포함/미포함), <b>지도 유의점</b>을 쓸 수 있습니다.</p>' +
+    var html = '<main class="wrap"><h1 class="title">교사 자료</h1>' +
+      '<div class="grid g4 t-go">' + [["#/standards", "성취기준"], ["#/compare/middle", "2015 ↔ 2022 대조"], ["#/mapping", "기출 매핑"], ["#/share", "내 활동 자료"]].map(function (x) { return '<a class="subj" href="' + x[0] + '"><span class="in"><h3>' + x[1] + "</h3></span></a>"; }).join("") + "</div>" +
       '<div class="grid g4"><div class="stat"><div class="v">' + tot + '</div><div class="l">성취기준(학습 주제)</div></div><div class="stat"><div class="v">' + K.SUBJECTS.filter(function (s) { return s.count; }).length + '/12</div><div class="l">자료가 있는 과목</div></div>' +
       '<div class="stat"><div class="v">' + unv.length + '</div><div class="l">원문 대조 필요</div></div><div class="stat"><div class="v"><a href="#/mapping">→</a></div><div class="l">2015↔2022 매핑 표</div></div></div>' +
       '<h2 class="h2">성취기준 전체 보기 <small>과목·영역별 성취기준 일람</small></h2><div class="box pad" style="max-height:420px;overflow:auto">' +
@@ -2421,7 +2599,7 @@
      고교학점제 이수 기준(출석 2/3 이상, 학업성취율 40% 이상)에 못 미칠 학생을 위한 예방지도(학기 중)·보충지도(학기 말).
      단위: 비상(박영민) 공통국어1·2 소단원. 문항마다 개념 코드를 붙여, 학생이 어느 개념에서 막히는지 본다.
      열쇠: 교과서 개념 문항 basic:mas:<Q코드>, 기초 개념 = '공통국어 따라잡기' 문항(basic:cuNN:1:n), 기초 진단 = 기초학력 8영역 1단계.
-     #/mas · #/mas/prevent/<책> · #/mas/remedy/<책> · #/mas/u/<책>/<소단원> · #/mas/diag(학생: 내 개념 진단, 선생님: 학생별 현황) */
+     v186 주소: #/mas/<책>(소단원 목록) · #/mas/u/<책>/<소단원>[/q 문제|/base 기초 다지기][#c-개념] · #/mas/u/<책>/<대단원>-0(단원 점검) · #/mas/diag(학생: 내 결과, 선생님: 학생별 현황) */
   var MASX = null;
   function masLoad() {
     return loadBasic().then(function () { masInit(); if (!MASX) throw new Error("보장지도 자료를 불러오지 못했습니다."); });
@@ -2453,12 +2631,6 @@
     var st = (masUnit(b, u) || {}).std || [];
     return MASX.order.map(function (c) { return MASX.C[c]; }).filter(function (c) { return c.kind === "b" && c.stds.some(function (s) { return st.indexOf(s) >= 0; }); });
   }
-  function masKeysOfUnit(b, u) {
-    var ks = [];
-    function add(k) { if (ks.indexOf(k) < 0) ks.push(k); }
-    masTC(b, u).forEach(function (c) { c.keys.filter(function (k) { return !masIsBig(k); }).forEach(add); }); masItemsOf(b, u).forEach(add); masBaseFor(b, u).forEach(function (c) { c.keys.forEach(add); });
-    return ks;
-  }
   function masIsBig(k) { var x = window.BASIC.items[k]; return !!(x && x.mas && /-0$/.test(String(x.mas.u))); }   /* 대단원 종합 점검 문항(소단원 화면에는 싣지 않음) */
   function masAllKeys() { return Object.keys(MASX.K); }
   /* 상태: 푼 것이 없으면 none, 정답률 80% 이상 good, 50% 이상 mid, 그 아래 weak */
@@ -2468,17 +2640,17 @@
   function masChip(st, txt) { return '<span class="dg-chip ' + (st === "none" ? "" : st) + '">' + esc(txt || MAS_LAB[st]) + "</span>"; }
   function masIsT() { return !!(window.KMA && KMA.fbApp && (T() || (KMA.role && KMA.role()))); }
   function masTabs(on) {
-    var t = [["", "#/mas", "안내"], ["prevent", "#/mas/prevent/1", "예방지도 · 학기 중"], ["remedy", "#/mas/remedy/1", "보충지도 · 학기 말"], ["diag", "#/mas/diag", masIsT() ? "학생별 현황" : "내 개념 진단"]];
+    var t = [["1", "#/mas/1", "공통국어1"], ["2", "#/mas/2", "공통국어2"], ["diag", "#/mas/diag", masIsT() ? "학생별 현황" : "내 결과"]];
     return '<nav class="area-tabs mas-tabs">' + t.map(function (x) { return '<a href="' + x[1] + '"' + (x[0] === on ? ' class="on"' : "") + ">" + x[2] + "</a>"; }).join("") + "</nav>";
   }
-  function masCrumbs(last) { return '<div class="crumbs"><a href="#/">홈</a><i>›</i>' + (last ? '<a href="#/mas">최소 성취수준 보장지도</a><i>›</i>' + last : "최소 성취수준 보장지도") + "</div>"; }
-  function masBookTabs(ph, b) { return '<nav class="area-tabs">' + [1, 2].map(function (n) { return '<a href="#/mas/' + ph + "/" + n + '"' + (n === b ? ' class="on"' : "") + ">공통국어" + n + "</a>"; }).join("") + "</nav>"; }
+  function masCrumbs(last) { return '<div class="crumbs"><a href="#/">홈</a><i>›</i>' + (last ? '<a href="#/mas">최소 성취수준</a><i>›</i>' + last : "최소 성취수준") + "</div>"; }
   function masAsgBtn(id, label) { return asgCan() ? '<button type="button" class="btn sm line" data-masasg="' + esc(id) + '">' + esc(label || "과제로 내기") + "</button>" : ""; }
   function masNone(t) { return '<div class="mas-empty">' + t + "</div>"; }
+  /* 자료 글: bank()가 이미 특수 문자를 바꾸므로 esc를 또 하지 않는다(v186 — 작은따옴표가 &#39;로 보이던 문제). 개념 코드는 빼고 보인다 */
   function masMatHtml(list) {
     return list.map(function (m) {
-      return '<section class="mas-mat"><h3>' + esc(m.t) + "</h3>" + String(m.body || "").split(/\n\s*\n/).filter(Boolean).map(function (p) { return "<p>" + bank(esc(p)).replace(/\n/g, "<br>") + "</p>"; }).join("") +
-        (m.url ? '<a class="btn sm line" href="' + esc(m.url) + '" target="_blank" rel="noopener">자료 받기</a>' : "") + "</section>";
+      return '<details class="more"><summary>정리해 읽기</summary><div class="prose">' + String(m.body || "").replace(/\[C\d-\d+[a-z]\]\s*/g, "").split(/\n\s*\n/).filter(Boolean).map(function (p) { return "<p>" + bank(p).replace(/\n/g, "<br>") + "</p>"; }).join("") +
+        (m.url ? '<a class="btn sm line" href="' + esc(m.url) + '" target="_blank" rel="noopener">자료 받기</a>' : "") + "</div></details>";
     }).join("");
   }
   /* 문항 묶음(같은 지문은 함께) — 따라잡기 단원 화면과 같은 꼴 */
@@ -2496,123 +2668,89 @@
     });
     return html;
   }
-  /* 과제 단추: data-masasg = 무엇을 낼지(u:책:소단원, c:개념, big:책:대단원, diag, keys:…) */
+  /* 바로 과제로 내기(학생별 현황 화면): data-masasg = 무엇을 낼지 */
   var MAS_ASG = {};
   function masBindAsg() {
     $app.querySelectorAll("[data-masasg]").forEach(function (b) {
       b.onclick = function () { var o = MAS_ASG[b.dataset.masasg]; if (!o) return; var ks = typeof o.keys === "function" ? o.keys() : o.keys; asgGo(asgFromKeys(ks), o.what, { title: o.title, msg: o.msg }); };
     });
   }
-  function masReg(id, keys, title, msg) { MAS_ASG[id] = { keys: keys, what: title, title: title, msg: msg || "‘불휘 기픈 남ᄀᆞᆫ › 최소 성취수준 보장지도’의 해당 화면에서 개념을 먼저 읽고 풀어 보세요." }; return id; }
+  function masReg(id, keys, title, msg) { MAS_ASG[id] = { keys: keys, what: title, title: title, msg: msg || "‘불휘 기픈 남ᄀᆞᆫ › 최소 성취수준’에서 개념을 먼저 보고 풀어 보세요." }; return id; }
   function masOpenKq() { $app.querySelectorAll(".kq").forEach(function (d) { openKq(d); d.addEventListener("toggle", function () { if (d.open) openKq(d); }); }); }
 
-  function viewMas(sub, a1, a2) {
-    document.title = "최소 성취수준 보장지도 · 국어의 모든 것";
+  /* v186: 첫 화면 = 소단원 목록. 예전 주소(/prevent/1, /remedy/1)도 같은 목록으로 연다 */
+  function viewMas(sub, a1, a2, a3, anchor) {
+    document.title = "최소 성취수준 · 국어의 모든 것";
     h(shell("mas", '<main class="wrap"><div class="loading">불러오는 중…</div></main>'));
     masLoad().then(function () {
       MAS_ASG = {};
-      if (sub === "prevent") return masPrevent(Number(a1) === 2 ? 2 : 1);
-      if (sub === "remedy") return masRemedy(Number(a1) === 2 ? 2 : 1);
-      if (sub === "u") return masUnitView(Number(a1) === 2 ? 2 : 1, String(a2 || ""));
+      var two = function (x) { return Number(x) === 2 ? 2 : 1; };
+      if (sub === "prevent" || sub === "remedy") return masHome(two(a1));
+      if (sub === "u") return /-0$/.test(a2 || "") ? masBigView(two(a1), String(a2).split("-")[0]) : masUnitView(two(a1), String(a2 || ""), a3, anchor);
       if (sub === "diag") return masIsT() ? masStatus() : masMe();
-      return masHome();
-    }).catch(function (e) { h(shell("mas", '<main class="wrap">' + masCrumbs() + '<div class="empty">' + esc(e.message || "불러오지 못했습니다.") + "</div></main>")); });
+      return masHome(two(sub));
+    }).catch(function (e) { console.error(e); h(shell("mas", '<main class="wrap">' + masCrumbs() + '<div class="empty">' + esc(e.message || "불러오지 못했습니다.") + "</div></main>")); });
   }
-  function masCount() {
-    var M = window.MAS; return { c: (M.concepts || []).length, q: (M.items || []).length, m: (M.mats || []).length };
+  function masBigs(b) {   /* 대단원 → 소단원 */
+    var out = [], last = null;
+    masBook(b).units.forEach(function (u) { var no = u.u.split("-")[0]; if (!last || last.no !== no) { last = { no: no, t: masBig(u.t)[0], us: [] }; out.push(last); } last.us.push(u); });
+    return out;
   }
-  function masHome() {
-    var n = masCount(), tch = masIsT();
-    var html = '<main class="wrap">' + masCrumbs() + '<h1 class="title">최소 성취수준 보장지도</h1>' + masTabs("") +
-      '<p class="sub">고교학점제에서 과목을 이수하려면 수업 횟수의 3분의 2 이상 출석하고, 학업성취율 40% 이상을 얻어야 합니다. 이 기준에 못 미칠 것 같은 학생은 학기 중에 <b>예방지도</b>를, 학기 말에 기준에 이르지 못한 학생은 <b>보충지도</b>를 받습니다. 이 화면은 고등학교 1학년 공통국어1·2(비상, 박영민) 소단원에 맞춘 자료입니다.</p>' +
-      '<ol class="basic-flow mas-flow"><li><b>① 학기 초 진단</b><span>기초학력 8영역 1단계 문항으로 어휘·맞춤법·읽기·문학 등의 기초를 확인합니다.</span></li>' +
-      '<li><b>② 예방지도</b><span>학기 중, 소단원마다 핵심 개념을 확인 문항으로 점검하고 약한 개념은 바로 보충합니다.</span></li>' +
-      '<li><b>③ 보충지도</b><span>학기 말, 대단원 종합 점검과 보충 자료로 어려웠던 개념을 다시 공부하고 확인합니다.</span></li></ol>' +
-      '<div class="grid g3 mas-go">' +
-      '<a class="subj c-basic" href="#/mas/prevent/1"><span class="spine"></span><span class="in"><h3>예방지도 · 학기 중</h3><span class="meta">학기 초 기초 진단과 소단원별 개념 확인</span></span></a>' +
-      '<a class="subj c-basic" href="#/mas/remedy/1"><span class="spine"></span><span class="in"><h3>보충지도 · 학기 말</h3><span class="meta">대단원 종합 점검과 보충 자료</span></span></a>' +
-      '<a class="subj c-basic" href="#/mas/diag"><span class="spine"></span><span class="in"><h3>' + (tch ? "학생별 현황" : "내 개념 진단") + '</h3><span class="meta">' + (tch ? "학급 학생의 과제 수행과 개념별 정답률" : "내가 어느 개념에서 막히는지 봅니다") + "</span></span></a></div>" +
-      (tch ? '<section class="mas-guide"><h2 class="cu-h2">선생님께</h2><ul class="cu-l">' +
-        "<li><b>과제 내기</b> — 예방지도·보충지도 화면의 ‘과제로 내기’를 누르면 소단원 전체, 개념 하나, 대단원 종합 점검, 기초 진단을 학급에 과제로 낼 수 있습니다. 학생은 위쪽 ‘과제’에서 풀어 제출합니다.</li>" +
-        "<li><b>수행 정도</b> — ‘학생별 현황’에서 학급을 고르면 보장지도 과제의 제출 여부와 학생마다 푼 문항 수·정답률이 나옵니다.</li>" +
-        "<li><b>어려워하는 개념</b> — 문항마다 개념 코드가 붙어 있어, 과제든 혼자 푼 것이든 처음 풀었을 때의 결과로 개념별 정답률을 냅니다. 정답률이 낮은 개념만 골라 바로 보충 과제를 낼 수 있습니다.</li>" +
-        "<li><b>자료 현황</b> — 교과서 개념 " + n.c + "개 · 개념 확인 문항 " + n.q + "개 · 지도 자료 " + n.m + "개" + (n.q ? "" : " (선생님이 만드는 예방·보충지도 자료가 들어오면 소단원마다 채워집니다. 그 전에는 ‘공통국어 따라잡기’의 기초 개념 문항이 이어져 있습니다.)") + "</li></ul></section>" : "") +
-      '<p class="muted small mas-src">이수 기준: 「고등학교 학점제 이수 기준」(교육부, 2025학년도 고1부터 공통국어·공통수학·공통영어에 학업성취율 기준 적용). 보충지도의 시간과 방식은 학교의 운영 계획을 따릅니다.</p></main>';
-    h(shell("mas", html));
+  function masCard(href, no, t, keys, cls) {
+    var my = masMine(keys);
+    return '<a class="subj c-basic mas-card' + (cls ? " " + cls : "") + '" href="' + href + '"><span class="in"><span class="cu-no">' + esc(no) + "</span><h3>" + esc(t) + "</h3>" + (!T() && my.n ? cellsHtml(my.cells) : "") + "</span></a>";
   }
-  function masUnitCard(b, u) {
-    var ks = masKeysOfUnit(b, u.u), my = masMine(ks), tc = masTC(b, u.u).length, nb = masBaseFor(b, u.u).length, nm = masMats(b, u.u, "prevent").length, t = masBig(u.t)[1];
-    return '<a class="subj c-basic mas-card" href="#/mas/u/' + b + "/" + encodeURIComponent(u.u) + '"><span class="spine"></span><span class="in"><span class="cu-no">' + esc(u.u) + "</span><h3>" + esc(t) + '</h3><span class="meta">' +
-      (tc ? "교과서 개념 " + tc + "개 · " : "") + (nb ? "기초 개념 " + nb + "개 · " : "") + "문항 " + ks.length + "개" + (nm ? " · 자료 " + nm + "개" : "") + "</span>" +
-      (!T() && ks.length ? '<div class="bar"><i style="width:' + Math.round(my.ok / Math.max(1, ks.length) * 100) + '%"></i></div>' : "") + "</span></a>";
-  }
-  function masPrevent(b) {
-    var bk = masBook(b), groups = [], last = null;
-    bk.units.forEach(function (u) { var g = masBig(u.t)[0], no = u.u.split("-")[0]; if (!last || last.no !== no) { last = { no: no, t: g, us: [] }; groups.push(last); } last.us.push(u); });
-    var dk = []; MASX.order.forEach(function (c) { if (MASX.C[c].kind === "d") dk = dk.concat(MASX.C[c].keys); });
-    masReg("diag", dk, "학기 초 기초 진단(기초학력 8영역)", "어휘·맞춤법·문장·읽기·문학·화법·작문의 기초를 확인하는 문항입니다. 모르는 문제도 끝까지 골라 제출하세요.");
-    var dm = masMine(dk);
-    var html = '<main class="wrap">' + masCrumbs("예방지도") + '<h1 class="title">예방지도 · 학기 중</h1>' + masTabs("prevent") +
-      '<p class="sub">학기 중에 이수 기준에 못 미칠 것 같은 학생을 미리 돕습니다. 학기 초 기초 진단으로 약한 영역을 찾고, 소단원을 배울 때마다 핵심 개념을 확인 문항으로 점검합니다.</p>' +
-      '<section class="mas-box"><div class="mas-box-h"><h2>학기 초 기초 진단</h2>' + masAsgBtn("diag", "기초 진단 과제로 내기 (" + dk.length + "문항)") + "</div>" +
-      '<p class="muted small">기초학력 증진의 8영역 1단계 문항(영역마다 6문항)입니다. 혼자 풀 때는 ‘내 진단 결과’에서 영역별 결과를 봅니다.</p>' +
-      (!T() ? '<p class="small">푼 문항 ' + dm.n + " / " + dk.length + (dm.n ? " · 정답률 " + Math.round(dm.ok / dm.n * 100) + "%" : "") + "</p>" : "") +
-      '<div class="cu-go"><a class="btn sm dark" href="#/basic">영역별로 풀기</a><a class="btn sm line" href="#/basic/me">내 진단 결과</a></div></section>' +
-      masBookTabs("prevent", b) + (masMats(b, "0-0", "prevent").length ? masMatHtml(masMats(b, "0-0", "prevent")) : "");
-    groups.forEach(function (g) { html += '<h2 class="cu-h2">' + esc(g.no + ". " + g.t) + '</h2><div class="grid g3">' + g.us.map(function (u) { return masUnitCard(b, u); }).join("") + "</div>"; });
-    h(shell("mas", html + "</main>"));
-    masBindAsg();
-  }
-  function masConceptBlock(c0, b, u) {
-    var c = { c: c0.c, kind: c0.kind, name: c0.name, cu: c0.cu, cuNo: c0.cuNo, cuName: c0.cuName, std: c0.std, desc: c0.desc, keys: c0.keys.filter(function (k) { return !masIsBig(k); }) };
-    var my = masMine(c.keys), id = masReg("c:" + c.c, c.keys, "개념 확인 — " + c.name);
-    var sub = c.kind === "b" ? '따라잡기 <a href="#/basic/' + c.cu + '">' + c.cuNo + "단원 " + esc(c.cuName) + "</a>" : esc(c.c) + (c.std ? " · " + esc(c.std) : "");
-    return '<section class="mas-c" id="c-' + esc(c.c) + '"><div class="mas-c-h"><h3>' + esc(c.name) + "</h3>" + (!T() ? masChip(my.st) + cellsHtml(my.cells) : "") + '<span class="sp"></span>' + (c.keys.length ? masAsgBtn(id, "이 개념만 과제로") : "") + "</div>" +
-      '<p class="muted small">' + sub + "</p>" + (c.desc ? '<p class="mas-desc">' + esc(c.desc) + "</p>" : "") +
-      (c.keys.length ? '<div class="kq-list">' + masItemsHtml(c.keys) + "</div>" : '<p class="muted small">확인 문항 준비 중</p>') + "</section>";
-  }
-  function masUnitView(b, uu) {
-    var u = masUnit(b, uu); if (!u) return h(shell("mas", '<main class="wrap">' + masCrumbs("예방지도") + '<div class="empty">없는 소단원입니다.</div></main>'));
-    var bk = masBook(b), t = masBig(u.t), tc = masTC(b, uu), base = masBaseFor(b, uu), all = masKeysOfUnit(b, uu);
-    var loose = masItemsOf(b, uu).filter(function (k) { return !(MASX.K[k] || []).length; });   /* 개념 코드가 맞지 않는 문항 */
-    var mats = masMats(b, uu, "prevent"), i = bk.units.indexOf(u), pv = bk.units[i - 1], nx = bk.units[i + 1];
-    masReg("u:" + b + ":" + uu, all, bk.name + " " + uu + " " + t[1] + " 개념 확인");
-    var html = '<main class="wrap">' + masCrumbs('<a href="#/mas/prevent/' + b + '">예방지도</a><i>›</i>' + esc(bk.name + " " + uu)) +
-      '<h1 class="title"><span class="cu-no big">' + esc(bk.name + " " + uu) + "</span> " + esc(t[1]) + "</h1>" +
-      '<p class="sub">' + esc(t[0]) + " · " + (u.std || []).map(esc).join(" ") + " · 교과서 " + u.p + "쪽~</p>" +
-      (all.length ? '<div class="asg-bar">' + masAsgBtn("u:" + b + ":" + uu, "이 소단원 문항 모두 과제로 내기 (" + all.length + "문항)") + '<span class="small muted">' + (asgCan() ? "개념 하나만 내려면 개념 옆 단추를 누르세요" : "문항을 풀면 ‘내 개념 진단’에 개념별 결과가 쌓입니다") + "</span></div>" : "") +
-      '<h2 class="cu-h2">예방지도 자료</h2>' + (mats.length ? masMatHtml(mats) : masNone("선생님이 준비하는 예방지도 자료가 여기에 들어옵니다.")) +
-      '<h2 class="cu-h2">교과서 개념 확인</h2>' + (tc.length ? tc.map(function (c) { return masConceptBlock(c, b, uu); }).join("") : masNone("이 소단원의 핵심 개념과 확인 문항은 준비 중입니다.")) +
-      (loose.length ? '<h2 class="cu-h2">그 밖의 문항</h2><div class="kq-list">' + masItemsHtml(loose) + "</div>" : "") +
-      (base.length ? '<h2 class="cu-h2">기초 다지기 <small>공통국어 따라잡기</small></h2><p class="muted small">이 소단원과 성취기준이 같은 ‘공통국어 따라잡기’ 단원의 개념입니다. 개념 정리는 단원 이름을 눌러 읽습니다.</p>' + base.map(function (c) { return masConceptBlock(c, b, uu); }).join("") : "") +
-      '<div class="basic-next">' + (pv ? '<a class="btn line" href="#/mas/u/' + b + "/" + pv.u + '">← ' + pv.u + "</a>" : '<a class="btn line" href="#/mas/prevent/' + b + '">소단원 목록</a>') + (nx ? '<a class="btn dark" href="#/mas/u/' + b + "/" + nx.u + '">' + nx.u + " " + esc(masBig(nx.t)[1]) + " →</a>" : '<a class="btn dark" href="#/mas/prevent/' + b + '">소단원 목록</a>') + "</div></main>";
-    h(shell("mas", html));
-    masOpenKq(); masBindAsg();
-  }
-  function masRemedy(b) {
-    var bk = masBook(b), groups = [], last = null;
-    bk.units.forEach(function (u) { var no = u.u.split("-")[0]; if (!last || last.no !== no) { last = { no: no, t: masBig(u.t)[0], us: [] }; groups.push(last); } last.us.push(u); });
-    var html = '<main class="wrap">' + masCrumbs("보충지도") + '<h1 class="title">보충지도 · 학기 말</h1>' + masTabs("remedy") +
-      '<p class="sub">학기 말에 이수 기준에 이르지 못한 학생이 어려웠던 개념을 다시 공부하고 확인합니다. ① 개념 진단으로 약한 개념을 찾고 → ② 보충 자료를 읽고 → ③ 대단원 종합 점검을 풉니다.</p>' +
-      (masIsT() ? '<div class="cu-rel"><b>학급에서 어려워한 개념으로 보충 과제 내기</b><span class="muted small">‘학생별 현황’에서 학급을 고르면 정답률이 낮은 개념이 위에 모이고, 그 개념의 문항으로 바로 과제를 낼 수 있습니다.</span><div class="cu-go"><a class="btn sm dark" href="#/mas/diag">학생별 현황 보기</a></div></div>' :
-        '<div class="cu-rel"><b>먼저 내 약한 개념을 확인하세요</b><span class="muted small">지금까지 푼 문항으로 개념마다 결과를 보여 줍니다.</span><div class="cu-go"><a class="btn sm dark" href="#/mas/diag">내 개념 진단</a></div></div>') +
-      masBookTabs("remedy", b) + (masMats(b, "0-0", "remedy").length ? masMatHtml(masMats(b, "0-0", "remedy")) : "");
-    groups.forEach(function (g) {
-      var big = g.no + "-0", ck = masItemsOf(b, big), mats = masMats(b, big, "remedy"), cs = [];
-      g.us.forEach(function (u) { masTC(b, u.u).concat(masBaseFor(b, u.u)).forEach(function (c) { if (cs.indexOf(c) < 0) cs.push(c); }); mats = mats.concat(masMats(b, u.u, "remedy")); });
-      var id = masReg("big:" + b + ":" + g.no, ck, bk.name + " " + g.no + "단원 종합 점검");
-      html += '<section class="mas-box"><div class="mas-box-h"><h2>' + esc(g.no + ". " + g.t) + "</h2>" + (ck.length ? masAsgBtn(id, "종합 점검 과제로 내기 (" + ck.length + "문항)") : "") + "</div>" +
-        '<p class="muted small">소단원 ' + g.us.map(function (u) { return '<a href="#/mas/u/' + b + "/" + u.u + '">' + esc(u.u + " " + masBig(u.t)[1]) + "</a>"; }).join(" · ") + "</p>" +
-        '<h3 class="mas-h3">이 대단원의 개념</h3>' + (cs.length ? '<div class="mas-chips">' + cs.map(function (c) { var my = masMine(c.keys); return '<a class="mas-cchip ' + (T() ? "" : my.st) + '" href="#/mas/u/' + b + "/" + (c.kind === "t" ? c.u : g.us.filter(function (u) { return masBaseFor(b, u.u).indexOf(c) >= 0; })[0].u) + "#c-" + esc(c.c) + '">' + esc(c.name) + (T() || !my.n ? "" : " <small>" + my.ok + "/" + my.n + "</small>") + "</a>"; }).join("") + "</div>" : '<p class="muted small">준비 중</p>') +
-        '<h3 class="mas-h3">보충 자료</h3>' + (mats.length ? masMatHtml(mats) : masNone("선생님이 준비하는 보충지도 자료가 여기에 들어옵니다.")) +
-        '<h3 class="mas-h3">대단원 종합 점검</h3>' + (ck.length ? '<div class="kq-list">' + masItemsHtml(ck) + "</div>" : masNone("종합 점검 문항은 준비 중입니다.")) + "</section>";
+  function masHome(b) {
+    var html = '<main class="wrap">' + masCrumbs() + '<h1 class="title">최소 성취수준</h1>' + masTabs(String(b));
+    masBigs(b).forEach(function (g) {
+      html += '<section class="mas-row-b"><h2>' + esc(g.no + ". " + g.t) + '</h2><div class="grid g4">' + g.us.map(function (u) { return masCard("#/mas/u/" + b + "/" + u.u, u.u, masBig(u.t)[1], masItemsOf(b, u.u)); }).join("") +
+        masCard("#/mas/u/" + b + "/" + g.no + "-0", T() ? "학기 말 보충지도" : "마무리", g.no + "단원 점검", masItemsOf(b, g.no + "-0"), "chk") + "</div></section>";
     });
     h(shell("mas", html + "</main>"));
-    masOpenKq(); masBindAsg();
   }
+  function masOwn(b, uu) {   /* 소단원의 문항: 소단원에 실린 것 + 그 개념의 것(대단원 점검 제외) */
+    var ks = masItemsOf(b, uu); masTC(b, uu).forEach(function (c) { c.keys.forEach(function (k) { if (!masIsBig(k) && ks.indexOf(k) < 0) ks.push(k); }); }); return ks;
+  }
+  function masConceptBlock(c, b, uu) {
+    var ks = c.keys.filter(function (k) { return !masIsBig(k); }), my = masMine(ks);
+    return '<section class="mas-c" id="c-' + esc(c.c) + '"><div class="mas-c-h"><h3>' + esc(c.name) + "</h3>" + (!T() && my.n ? masChip(my.st) : "") + '<span class="sp"></span>' + trBtn("c|" + c.c, c.name + " 개념") + "</div>" +
+      (T() ? '<p class="muted small">' + esc(c.c + " · " + c.std) + "</p>" : "") + vizFig(c.c) +
+      (c.desc ? '<details class="more"' + (vz(c.c) ? "" : " open") + "><summary>자세히</summary><p>" + esc(c.desc) + "</p></details>" : "") + "</section>";
+  }
+  function masUnitView(b, uu, tab, anchor) {
+    var u = masUnit(b, uu); if (!u) return h(shell("mas", '<main class="wrap">' + masCrumbs() + '<div class="empty"><p>찾는 소단원이 없습니다.</p><a class="btn" href="#/mas/' + b + '">소단원 목록</a></div></main>'));
+    var bk = masBook(b), t = masBig(u.t), tc = masTC(b, uu), base = masBaseFor(b, uu), own = masOwn(b, uu);
+    var i = bk.units.indexOf(u), pv = bk.units[i - 1], nx = bk.units[i + 1], root = "#/mas/u/" + b + "/" + uu;
+    tab = tab === "q" || (tab === "base" && base.length) ? tab : "c";
+    var html = '<main class="wrap">' + masCrumbs('<a href="#/mas/' + b + '">' + esc(bk.name) + "</a><i>›</i>" + esc(uu)) +
+      '<h1 class="title"><span class="cu-no big">' + esc(uu) + "</span> " + esc(t[1]) + "</h1>" +
+      (T() ? '<div class="std-box small"><span class="lb">성취기준</span><b>' + (u.std || []).map(esc).join(" ") + "</b> · 교과서 " + u.p + "쪽</div>" : "") +
+      '<nav class="sp-tabs"><a href="' + root + '"' + (tab === "c" ? ' class="on"' : "") + '>개념</a><a href="' + root + '/q"' + (tab === "q" ? ' class="on"' : "") + ">문제 <small>" + own.length + "</small></a>" + (base.length ? '<a href="' + root + '/base"' + (tab === "base" ? ' class="on"' : "") + ">기초 다지기</a>" : "") +
+      '<span class="sp"></span>' + (tab === "q" ? trBtn("uq|" + b + "|" + uu, bk.name + " " + uu + " 문제") : "") + "</nav>";
+    if (tab === "c") html += '<div class="mas-cs">' + tc.map(function (c) { return masConceptBlock(c, b, uu); }).join("") + "</div>" + '<div class="sp-go"><a class="btn dark" href="' + root + '/q">문제 풀기</a></div>';
+    else if (tab === "q") html += masItemsHtml(own);
+    else html += base.map(function (c) {
+      return '<section class="mas-c"><div class="mas-c-h"><h3>' + esc(c.name) + "</h3>" + (!T() ? masChip(masMine(c.keys).st) : "") + '<a class="btn sm line" href="#/basic/' + c.cu + '">개념 보기</a><span class="sp"></span>' + trBtn("cq|" + c.c, c.name + " 문제") + "</div>" + masItemsHtml(c.keys) + "</section>";
+    }).join("");
+    html += '<div class="basic-next">' + (pv ? '<a class="btn line" href="#/mas/u/' + b + "/" + pv.u + '">← ' + pv.u + "</a>" : '<a class="btn line" href="#/mas/' + b + '">목록</a>') + (nx ? '<a class="btn line" href="#/mas/u/' + b + "/" + nx.u + '">' + nx.u + " " + esc(masBig(nx.t)[1]) + " →</a>" : '<a class="btn line" href="#/mas/' + b + '">목록</a>') + "</div></main>";
+    h(shell("mas", html));
+    masOpenKq();
+    var at = anchor && document.getElementById(anchor); if (at) { at.scrollIntoView({ block: "start" }); at.classList.add("hit"); }
+  }
+  /* 대단원 점검: 개념 다시 보기 + 종합 문항 */
+  function masBigView(b, no) {
+    var g = masBigs(b).filter(function (x) { return x.no === no; })[0]; if (!g) return masUnitView(b, "");
+    var ck = masItemsOf(b, no + "-0"), cs = []; g.us.forEach(function (u) { cs = cs.concat(masTC(b, u.u)); });
+    h(shell("mas", '<main class="wrap">' + masCrumbs('<a href="#/mas/' + b + '">' + esc(masBook(b).name) + "</a><i>›</i>" + no + "단원 점검") + '<h1 class="title">' + esc(no + ". " + g.t) + "</h1>" +
+      '<div class="mas-chips">' + cs.map(function (c) { return masCchip(c); }).join("") + "</div>" + masMatHtml(masMats(b, no + "-0", "remedy")) +
+      '<div class="sp-h"><h2 class="cu-h2">단원 점검</h2>' + trBtn("big|" + b + "|" + no, masBook(b).name + " " + no + "단원 점검") + "</div>" + masItemsHtml(ck) +
+      '<div class="basic-next"><a class="btn line" href="#/mas/' + b + '">목록</a></div></main>'));
+    masOpenKq();
+  }
+  function masCchip(c) { var my = masMine(c.keys); return '<a class="mas-cchip ' + (T() ? "" : my.st) + '" href="' + masWhere(c) + '">' + esc(c.name) + (T() || !my.n ? "" : " <small>" + my.ok + "/" + my.n + "</small>") + "</a>"; }
   /* 개념을 묶음으로: 기초 진단 · 공통국어1 · 공통국어2 · 기초 개념(따라잡기) */
   function masGroups() {
-    var G = [{ id: "d", t: "학기 초 기초 진단", cs: [] }, { id: "t1", t: "공통국어1 교과서 개념", cs: [] }, { id: "t2", t: "공통국어2 교과서 개념", cs: [] }, { id: "b", t: "기초 개념(공통국어 따라잡기)", cs: [] }];
+    var G = [{ id: "d", t: "기초 영역", cs: [] }, { id: "t1", t: "공통국어1", cs: [] }, { id: "t2", t: "공통국어2", cs: [] }, { id: "b", t: "기초 다지기", cs: [] }];
     MASX.order.forEach(function (k) { var c = MASX.C[k]; if (!c.keys.length) return; var g = c.kind === "d" ? G[0] : c.kind === "t" ? G[c.book === 2 ? 2 : 1] : G[3]; g.cs.push(c); });
     return G.filter(function (g) { return g.cs.length; });
   }
@@ -2623,19 +2761,14 @@
   }
   function masSub(c) { return c.kind === "t" ? "공통국어" + c.book + " " + c.u : c.kind === "b" ? "따라잡기 " + c.cuNo + "단원" : "기초 영역"; }
   function masMe() {
-    var G = masGroups(), all = masMine(masAllKeys()), weak = [];
+    var G = masGroups(), weak = [];
     G.forEach(function (g) { g.cs.forEach(function (c) { var m = masMine(c.keys); if (m.st === "weak") weak.push({ c: c, m: m }); }); });
     weak.sort(function (x, y) { return x.m.ok / x.m.n - y.m.ok / y.m.n; });
-    var html = '<main class="wrap">' + masCrumbs("내 개념 진단") + '<h1 class="title">내 개념 진단</h1>' + masTabs("diag") +
-      '<p class="sub">' + (T() ? "교사용 보기에서는 풀이가 기록되지 않아 빈 화면으로 보입니다. 학급 학생의 결과는 선생님 아이디로 ‘학생별 현황’에서 봅니다." : "보장지도 문항을 처음 풀었을 때의 결과로 개념마다 정답률을 냅니다. 80% 이상은 ‘탄탄’, 50% 아래는 ‘어려움’입니다.") + "</p>" +
-      '<div class="grid g4 dg-stats"><div class="stat"><div class="v">' + all.n + ' <small>/ ' + all.all + '</small></div><div class="l">푼 문항</div></div><div class="stat"><div class="v">' + (all.n ? Math.round(all.ok / all.n * 100) : 0) + ' <small>%</small></div><div class="l">정답률</div></div><div class="stat"><div class="v">' + weak.length + '</div><div class="l">어려운 개념</div></div><div class="stat"><div class="v">' + G.reduce(function (s, g) { return s + g.cs.filter(function (c) { return masMine(c.keys).n; }).length; }, 0) + '</div><div class="l">확인한 개념</div></div></div>' +
-      (weak.length ? '<section class="dg-next"><p class="dg-nl">다음에 할 것</p><h2>‘' + esc(weak[0].c.name) + "’부터 다시 공부하세요</h2><p>" + weak[0].m.n + "문제 가운데 " + weak[0].m.ok + "문제를 맞혔습니다. 개념을 다시 읽고 틀린 문제를 풀어 보세요.</p>" +
-        '<div class="cu-go">' + weak.slice(0, 4).map(function (w, i) { return '<a class="btn ' + (i ? "line" : "dark") + '" href="' + masWhere(w.c) + '">' + esc(w.c.name) + "</a>"; }).join("") + '<a class="btn line" href="#/wrong">오답 노트</a></div></section>' : "");
-    G.forEach(function (g) {
-      html += '<h2 class="h2">' + esc(g.t) + '</h2><div class="scroll"><table class="tbl dg-t"><thead><tr><th>개념</th><th>자리</th><th>결과</th><th>맞힘 / 푼 것</th><th></th></tr></thead><tbody>' +
-        g.cs.map(function (c) { var m = masMine(c.keys); return "<tr><td><b>" + esc(c.name) + "</b></td><td class=\"small muted\">" + esc(masSub(c)) + "</td><td>" + masChip(m.st) + " " + cellsHtml(m.cells) + '</td><td class="n">' + (m.n ? m.ok + " / " + m.n : "–") + '</td><td><a class="btn sm line" href="' + masWhere(c) + '">' + (m.n ? "다시 보기" : "풀기") + "</a></td></tr>"; }).join("") + "</tbody></table></div>";
-    });
-    h(shell("mas", html + '<p class="muted small dg-key">' + cellsHtml(["o"]) + " 맞힘 " + cellsHtml(["x"]) + " 틀림 " + cellsHtml([""]) + " 아직 안 풂</p></main>"));
+    var html = '<main class="wrap">' + masCrumbs("내 결과") + '<h1 class="title">내 결과</h1>' + masTabs("diag") +
+      (weak.length ? '<section class="dg-next"><h2>다시 볼 개념</h2><div class="cu-go">' + weak.slice(0, 4).map(function (w, i) { return '<a class="btn ' + (i ? "line" : "dark") + '" href="' + masWhere(w.c) + '">' + esc(w.c.name) + "</a>"; }).join("") + "</div></section>" : "") +
+      '<p class="vz-key"><span class="mas-cchip good">탄탄</span><span class="mas-cchip mid">조금 더</span><span class="mas-cchip weak">어려움</span><span class="mas-cchip">아직</span></p>';
+    G.forEach(function (g) { html += '<h2 class="cu-h2">' + esc(g.t) + '</h2><div class="mas-chips">' + g.cs.map(masCchip).join("") + "</div>"; });
+    h(shell("mas", html + "</main>"));
   }
 
   /* ── 선생님: 학생별 현황 ──
@@ -2711,7 +2844,7 @@
     var tried = CR.filter(function (x) { return x.n; }).sort(function (a, b) { return a.ok / a.n - b.ok / b.n || b.who - a.who; });
     var low = tried.filter(function (x) { return x.ok / x.n < 0.6; }).slice(0, 5), lowKeys = [];
     low.forEach(function (x) { x.c.keys.forEach(function (k) { if (lowKeys.indexOf(k) < 0 && lowKeys.length < 30) lowKeys.push(k); }); });
-    masReg("low", lowKeys, MAS_CLS + " 보충 과제 — 어려운 개념 다시 풀기", "보장지도에서 우리 반이 많이 틀린 개념의 문항입니다. 개념 설명을 다시 읽고 풀어 보세요.");
+    masReg("low", lowKeys, MAS_CLS + " 보충 과제 — 어려운 개념 다시 풀기", "우리 반이 많이 틀린 개념의 문항입니다. 개념 설명을 다시 읽고 풀어 보세요.");
     tried.forEach(function (x) { masReg("c:" + x.c.c, x.c.keys, "개념 확인 — " + x.c.name); });
     var subN = 0; S.forEach(function (s) { subN += s.done.length; });
     var risk = S.filter(function (s) { return s.n >= 5 && s.ok / s.n < 0.4; });
@@ -2726,7 +2859,7 @@
         var sub = S.filter(function (s) { return s.r.sub && s.r.sub[a.id]; }), sc = 0, tot = 0;
         sub.forEach(function (s) { var x = s.r.sub[a.id]; sc += x.sc || 0; tot += x.n || 0; });
         return "<tr><td><b>" + esc(a.title || "") + "</b>" + (a.cls ? ' <span class="muted small">' + esc(a.cls) + "</span>" : "") + "</td><td>" + new Date(a.created || 0).toLocaleDateString("ko-KR") + "</td><td>" + esc(a.due || "–") + '</td><td class="n">' + sub.length + " / " + S.length + '</td><td class="n">' + (tot ? Math.round(sc / tot * 100) + "%" : "–") + "</td></tr>";
-      }).join("") + "</tbody></table></div>" : masNone("이 학급에 낸 보장지도 과제가 아직 없습니다. 예방지도·보충지도 화면의 ‘과제로 내기’로 낼 수 있습니다. (학생이 혼자 푼 문항도 아래 개념별 결과에 들어갑니다.)"));
+      }).join("") + "</tbody></table></div>" : masNone("이 학급에 낸 보장지도 과제가 아직 없습니다. ‘과제 만들기’에서 낼 수 있습니다."));
     /* 어려운 개념 */
     h2 += '<h2 class="h2">학급이 어려워하는 개념</h2>' + (tried.length ?
       '<div class="asg-bar">' + (lowKeys.length ? masAsgBtn("low", "정답률이 낮은 개념 " + low.length + "개로 보충 과제 내기 (" + lowKeys.length + "문항)") : "") + '<span class="small muted">정답률이 낮은 개념부터 · 학생마다 그 개념 문항을 처음 풀었을 때의 결과</span></div>' +
@@ -2736,7 +2869,7 @@
         return "<tr><td><b>" + esc(x.c.name) + '</b></td><td class="small muted">' + esc(masSub(x.c)) + '</td><td><span class="mas-bar ' + st + '"><i style="width:' + p + '%"></i></span> ' + p + '%</td><td class="n">' + x.who + "</td><td class=\"small\">" + (x.weak.length ? x.weak.slice(0, 6).map(function (s) { return esc(s.r.name || s.r.id); }).join(", ") + (x.weak.length > 6 ? " 외 " + (x.weak.length - 6) + "명" : "") : "–") + "</td><td>" + masAsgBtn("c:" + x.c.c, "과제로") + "</td></tr>";
       }).join("") + "</tbody></table></div>" : masNone("아직 이 학급 학생이 푼 보장지도 문항이 없습니다."));
     /* 학생별 */
-    h2 += '<h2 class="h2">학생별</h2><p class="muted small">줄을 누르면 그 학생의 개념별 결과가 펼쳐집니다. ‘정답률 40% 아래’는 보장지도 문항의 정답률로, 학교의 학업성취율(지필·수행 합산)과는 다릅니다. 참고 표시로만 쓰세요.</p>' +
+    h2 += '<h2 class="h2">학생별</h2><p class="muted small">정답률은 이 사이트 문항만의 값입니다. 학교의 학업성취율과는 다릅니다.</p>' +
       '<div class="scroll"><table class="tbl dg-t mas-st"><thead><tr><th>학생</th><th class="n">과제 제출</th><th class="n">푼 문항</th><th class="n">정답률</th><th>상태</th><th>어려운 개념</th></tr></thead><tbody>' +
       S.slice().sort(function (a, b) { var pa = a.n ? a.ok / a.n : 2, pb = b.n ? b.ok / b.n : 2; return pa - pb; }).map(function (s, i) {
         var p = masPct(s.n, s.ok), wk = Object.keys(s.cs).filter(function (c) { return masSt(s.cs[c][0], s.cs[c][1]) === "weak"; }).sort(function (a, b) { return s.cs[a][1] / s.cs[a][0] - s.cs[b][1] / s.cs[b][0]; });
@@ -2782,7 +2915,7 @@
   function asgCan() { return !!(window.KMA && typeof KMA.assign === "function") && (T() || !!(KMA.role && KMA.role())); }   /* 선생님 아이디면 '교사용 보기'를 꺼 두어도 보인다 */
   function asgPics(list) { return (list || []).map(function (c) { return { s: "/middle-korean/" + String(c.src).replace(/^\/?(middle-korean\/)?/, ""), w: c.W, h: c.H, c: [c.x0, c.y0, c.x1, c.y1] }; }); }
   function asgShort(ex) { return String(ex || "").replace("학년도 ", " ").replace("대학수학능력시험", "수능").replace("모의평가", "모평").replace(" 학력평가", " 학평"); }
-  function asgTxt(s) { return String(s == null ? "" : s).replace(/ /g, " "); }
+  function asgTxt(s) { return noStd(s).replace(/ /g, " "); }
   function asgHp(it, seen) {
     var P = it.passage, first = !!P && !seen[P.key], q = [], body = "", pics = null;
     if (P) seen[P.key] = 1;
@@ -2887,7 +3020,9 @@
 
   /* ───────── 라우터 ───────── */
   function route() {
-    var raw = location.hash.replace(/^#\/?/, ""), qi = raw.indexOf("?"), q = qi >= 0 ? raw.slice(qi + 1) : "";
+    var raw = location.hash.replace(/^#\/?/, ""), ai = raw.indexOf("#"), anchor = ai >= 0 ? decodeURIComponent(raw.slice(ai + 1)) : "";   /* v186: 주소 끝의 #c-C1-11a(화면 안의 자리)를 떼어 낸다 — 그대로 두면 소단원 이름에 섞여 '없는 소단원'이 됐다 */
+    if (ai >= 0) raw = raw.slice(0, ai);
+    var qi = raw.indexOf("?"), q = qi >= 0 ? raw.slice(qi + 1) : "";
     if (qi >= 0) raw = raw.slice(0, qi);
     var p = raw.split("/").map(function (x) { try { return decodeURIComponent(x); } catch (e) { return x; } });
     /* 다른 갈래(문제은행의 '개념' 링크 등)에서 바로 들어온 주소는 로그인 뒤에 그대로 연다 */
@@ -2897,7 +3032,7 @@
     if (/(?:^|&)asg=1(?:&|$)/.test(q)) asgAuto();
     switch (p[0]) {
       case "": case "login": case "signup": case "reset": return viewHome();
-      case "school": return viewSchool(p[1]);
+      case "school": return V89 ? viewConcept() : viewSchool(p[1]);
       case "subject": return viewSubject(p[1], p[2]);
       case "learn": case "std": return viewLearn(p[1], p[2]);
       case "search": return viewSearch(p.slice(1).join("/"));
@@ -2909,11 +3044,14 @@
       case "res-new": return viewResEdit(p[1], q);
       case "res-edit": return viewResEdit(null, q, p[1]);
       case "mapping": return viewMapping();
-      case "standards": return viewStandards(p[1]);
-      case "compare": return viewCompare(p[1]);
+      case "standards": return T() ? viewStandards(p[1]) : viewConcept();   /* v186: 성취기준은 교사용 보기에서만 */
+      case "compare": return T() ? viewCompare(p[1]) : viewConcept();
+      case "concept": return viewConcept();
+      case "practice": return viewPractice(p[1]);
+      case "assign": return viewAssign(p[1], p[2]);
       case "hp": return p[2] ? viewHpExam(p[2]) : viewHpList(Number(p[1]) || 1);
       case "basic": return viewBasic(p[1], p[2]);
-      case "mas": return viewMas(p[1], p[2], p[3]);
+      case "mas": return viewMas(p[1], p[2], p[3], p[4], anchor);
       case "fav": return viewFav(p[1], p.slice(2).join("/"));
       case "wrong": return viewWrong();
       case "set": return viewSet();
