@@ -866,7 +866,8 @@
   /* ───────── 기초학력 증진 (#/basic, #/basic/<영역>/<단계>) — data/basic.js ───────── */
   var basicP = null;
   var CU_MORE = [
-    "basic-cu-a1.js?v=185"
+    "basic-cu-a1.js?v=185",
+    "basic-cu-a2.js?v=185"
   ];
   function loadBasic() {
     if (!basicP) basicP = new Promise(function (res, rej) { if (window.BASIC) return res(); var x = document.createElement("script"); x.src = "data/basic.js?v=181"; x.onload = res; x.onerror = function () { rej(new Error("기초학력 자료를 불러오지 못했습니다.")); }; document.body.appendChild(x); })
