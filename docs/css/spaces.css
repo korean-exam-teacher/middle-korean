@@ -161,3 +161,11 @@ details.more > p { margin: 10px 2px 0; line-height: 1.75; word-break: keep-all; 
   .gd-t .mas-row.on td { background: none; }
   .gd-t .mas-det:not([hidden]), .gd-t .mas-det td { display: block; }
 }
+/* v188: 단원째 담기 */
+.as-b { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.as-m { display: inline-flex; flex: none; border: 1px solid var(--line-strong); border-radius: 99px; overflow: hidden; margin: 8px 0; }
+.as-m button { border: 0; background: var(--surface); color: var(--text-sub); font: inherit; font-size: 14.5px; padding: 8px 15px; cursor: pointer; }
+.as-m button + button { border-left: 1px solid var(--line); }
+.as-m button[aria-pressed=true] { background: var(--brand-soft); color: var(--brand); font-weight: 700; }
+.as-m button:focus-visible { outline: 2px solid var(--brand); outline-offset: -3px; }
+.as-t small { margin-left: 6px; }

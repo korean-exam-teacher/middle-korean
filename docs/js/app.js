@@ -518,9 +518,22 @@
     document.querySelectorAll(".tr-n").forEach(function (n) { n.textContent = tray().length || ""; });
     if (document.getElementById("trBox")) trBox();
   }
+  /* v188: 단원째 담기 — u1 소단원 · ub 대단원 전체 · cx 따라잡기 단원 · sx 주제 · arx 영역 전체. 끝 글자: a 개념과 문제, q 문제만, c 개념만.
+     같은 단원을 다른 방식으로 담으면 바꿔 담고, 대단원을 담으면 그 안의 소단원은 뺀다 */
+  var TRM = "a", TRMN = { a: "", q: " 문제", c: " 개념" };
+  function trAdd(id, t) {
+    var m = /^((?:u1|ub|cx|sx)\|.+\|)[aqc]$/.exec(id), g = /^ub\|(\d)\|(\d+)\|/.exec(id);
+    TR = tray().filter(function (x) { return !(x.i === id || (m && x.i.indexOf(m[1]) === 0) || (g && (x.i.indexOf("u1|" + g[1] + "|" + g[2] + "-") === 0 || (!/c$/.test(id) && x.i === "big|" + g[1] + "|" + g[2])))); });
+    TR.push({ i: id, t: t });
+  }
+  function trTitle() { var L = tray(); return L.length ? L[0].t + (L.length > 1 ? " 외 " + (L.length - 1) : "") : ""; }
+  function trUnit(b, u, m) {   /* 소단원 하나: 개념은 한 장으로 모으고(쓰기 한 문항) 문제는 모두 */
+    var cs = masTC(b, u), U = masUnit(b, u), nt = masBook(b).name + " " + u + " " + masBig(U && U.t)[1];
+    return (m === "q" || !cs.length ? [] : [trNote("masu|" + b + "|" + u, nt, cs.map(function (c) { return "**" + c.name + "**\n" + c.desc; }).join("\n\n"), cs.map(function (c) { return c.c; }))]).concat(m === "c" ? [] : asgFromKeys(masOwn(b, u)));
+  }
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-tr]"); if (!b) return;
-    var i = trAt(b.dataset.tr); if (i >= 0) TR.splice(i, 1); else tray().push({ i: b.dataset.tr, t: b.dataset.tt });
+    var i = trAt(b.dataset.tr); if (i >= 0) TR.splice(i, 1); else trAdd(b.dataset.tr, b.dataset.tt);
     trSave(); if (!document.getElementById("trBox")) toast(i >= 0 ? "과제에서 뺐습니다." : "과제에 담았습니다.");
   });
   function trNote(key, title, text, pics) {   /* 개념 자료 → 그림·설명을 보고 한 문장 쓰기 */
@@ -535,7 +548,12 @@
   function trItems(id) {
     if (id !== "bk" && TRC[id]) return TRC[id];
     var p = id.split("|"), k = p[0], keys = function (l) { return asgFromKeys(l); }, hp = function (l) { return HP.load().then(function () { return HP.loadFor(l.filter(isHpKey)); }).then(function () { return keys(l); }); }, r;
-    var run = k === "c" ? masLoad().then(function () { var c = MASX.C[p[1]]; return [trNote("mas|" + c.c, c.name, c.desc, [c.c])]; }) :
+    var run = k === "u1" ? masLoad().then(function () { return trUnit(+p[1], p[2], p[3]); }) :
+      k === "ub" ? masLoad().then(function () { var G = masBigs(+p[1]).filter(function (x) { return x.no === p[2]; })[0]; return trJoin(G.us.map(function (u) { return trUnit(+p[1], u.u, p[3]); }).concat(p[3] === "c" ? [] : [keys(masItemsOf(p[1], p[2] + "-0"))])); }) :
+      k === "cx" ? loadBasic().then(function () { var u = basicArea(p[1]); return (p[2] === "q" ? [] : [trCu(u)]).concat(p[2] === "c" ? [] : keys(u.sets["1"] || [])); }) :
+      k === "sx" ? trAll((p[2] === "q" ? [] : ["st|" + p[1]]).concat(p[2] === "c" ? [] : LV.map(function (l) { return "sw|" + p[1] + "|" + l.key; }))) :
+      k === "arx" ? trAll([1, 2, 3].map(function (l) { return "ar|" + p[1] + "|" + l; })) :
+      k === "c" ? masLoad().then(function () { var c = MASX.C[p[1]]; return [trNote("mas|" + c.c, c.name, c.desc, [c.c])]; }) :
       k === "cq" ? masLoad().then(function () { return keys(MASX.C[p[1]].keys.filter(function (x) { return !masIsBig(x); })); }) :
       k === "uq" ? masLoad().then(function () { return keys(masOwn(p[1], p[2])); }) :
       k === "big" ? masLoad().then(function () { return keys(masItemsOf(p[1], p[2] + "-0")); }) :
@@ -549,6 +567,7 @@
     run = run.catch(function (e) { console.error(id, e); delete TRC[id]; return null; });
     return (TRC[id] = run);
   }
+  function trAll(ids) { return Promise.all(ids.map(trItems)).then(function (R) { if (R.some(function (l) { return !l; })) throw new Error("자료를 불러오지 못했습니다."); return trJoin(R); }); }
   function hpKeys(e, sel) {   /* 시험지의 문항(고3은 선택 과목 하나만) */
     var skip = sel === "화작" ? "언어와 매체" : sel === "언매" ? "화법과 작문" : null;
     return e.order.filter(function (k) { return !/~/.test(k.split("||")[2]) && !(skip && k.indexOf("||" + skip + "||") > 0); });
@@ -587,7 +606,7 @@
       go.disabled = bad || !all.length || all.length > ASG_MAX;
       m.textContent = bad ? "불러오지 못한 자료가 있습니다. 빼거나 새로 고쳐 주세요." : !all.length ? "담은 자료에 문항이 없습니다." : all.length > ASG_MAX ? "모두 " + all.length + "문항입니다. " + ASG_MAX + "문항까지 낼 수 있으니 자료를 줄여 주세요." : "모두 " + all.length + "문항";
       m.classList.toggle("over", bad || all.length > ASG_MAX);
-      go.onclick = function () { if (gdTo()) return gdSend(all, go); asgGo(all, "담은 자료", { title: L.length === 1 ? L[0].t : "" }); };
+      go.onclick = function () { if (gdTo()) return gdSend(all, go); asgGo(all, "담은 자료", { title: trTitle() }); };
     });
   }
   function viewAssign(tab, sub) {
@@ -598,6 +617,10 @@
     tab = TB.some(function (x) { return x[0] === tab; }) ? tab : "concept";
     var row = function (t, chips) { return '<li><span class="as-t">' + esc(t) + '</span><span class="as-c">' + chips + "</span></li>"; };
     var pills = function (list, on) { return '<nav class="area-tabs">' + list.map(function (x) { return '<a href="#/assign/' + tab + "/" + x[0] + '"' + (String(x[0]) === String(on) ? ' class="on"' : "") + ">" + esc(x[1]) + "</a>"; }).join("") + "</nav>"; };
+    var mode = function () { return '<div class="as-m" role="group" aria-label="담을 것">' + [["a", "개념과 문제"], ["q", "문제만"], ["c", "개념만"]].map(function (x) { return '<button type="button" data-asm="' + x[0] + '" aria-pressed="' + (TRM === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>"; };
+    var one = function (id, t, label) { return trBtn(id + "|" + TRM, t + TRMN[TRM], label || "담기"); };
+    var cnt = function (c, q) { var n = (TRM === "q" ? 0 : c) + (TRM === "c" ? 0 : q); return ' <small class="muted">' + n + "문항</small>"; };
+    var bar = function (x) { return '<div class="as-b">' + x + mode() + "</div>"; };
     var paint = function (inner) {
       if (!/^#\/assign/.test(location.hash)) return;
       var old = document.getElementById("asPick");
@@ -605,14 +628,15 @@
       else {
         h(shell("assign", '<main class="wrap">' + spHead("과제 만들기") + '<div class="as2"><div><nav class="sp-tabs">' + TB.map(function (x) { return '<a data-as="' + x[0] + '" href="#/assign/' + x[0] + '"' + (x[0] === tab ? ' class="on"' : "") + ">" + x[1] + "</a>"; }).join("") + '</nav><div id="asPick">' + inner + '</div></div><aside id="trBox" aria-label="담은 자료"></aside></div></main>'));
       }
+      document.querySelectorAll("[data-asm]").forEach(function (b) { b.onclick = function () { TRM = b.dataset.asm; viewAssign(tab, sub); }; });
       trPaint();
     };
     var fail = function (e) { paint('<div class="empty">' + esc(e.message || "불러오지 못했습니다.") + "</div>"); };
     if (tab === "concept") {
       var S = K.SUBJECTS.filter(function (s) { return s.count; }), s = K.subject(sub) || K.subject("hs-common1") || S[0];
-      return paint(pills(S.map(function (x) { return [x.id, x.name]; }), s.id) + s.areas.map(function (a) {
+      return paint(bar(pills(S.map(function (x) { return [x.id, x.name]; }), s.id)) + s.areas.map(function (a) {
         return (s.areas.length > 1 ? "<h3>" + esc(a.name) + "</h3>" : "") + '<ul class="as-l">' + a.standards.map(function (st) {
-          return row(st.title, trBtn("st|" + st.code, st.title + " 개념", "개념") + LV.map(function (l) { return trBtn("sw|" + st.code + "|" + l.key, st.title + " " + l.name, l.name); }).join(""));
+          return row(st.title, one("sx|" + st.code, st.title));
         }).join("") + "</ul>";
       }).join(""));
     }
@@ -620,23 +644,23 @@
       var g = Number(sub) || 1;
       return HP.load().then(function () {
         var L = HP.exams(g).filter(function (e) { return !(g === 1 && e.m === 3); }).sort(function (a, b) { return b.y - a.y || b.m - a.m; });
-        paint('<ul class="as-l">' + row("담은 문항 " + BK.length + "개", BK.length ? trBtn("bk", "담은 문항", "모두") + '<a class="btn sm text" href="#/set">보기</a>' : '<span class="muted small">문항 아래 ‘＋ 담기’로 모읍니다</span>') + "</ul>" + pills([[1, "고1 학력평가"], [2, "고2 학력평가"], [3, "고3 학력평가"]], g) + '<ul class="as-l">' +
+        paint((BK.length ? '<ul class="as-l">' + row("담은 문항 " + BK.length + "개", trBtn("bk", "담은 문항", "담기") + '<a class="btn sm text" href="#/set">보기</a>') + "</ul>" : "") + pills([[1, "고1 학력평가"], [2, "고2 학력평가"], [3, "고3 학력평가"]], g) + '<ul class="as-l">' +
           L.map(function (e) { var n = e.y + "년 " + e.m + "월"; return row(n, g === 3 ? trBtn("hp|" + e.id + "|화작", n + " 고3(화작)", "화작") + trBtn("hp|" + e.id + "|언매", n + " 고3(언매)", "언매") : trBtn("hp|" + e.id + "|", n + " 고" + g, "시험지")); }).join("") + "</ul>");
       }).catch(fail);
     }
     if (tab === "basic") return loadBasic().then(function () {
       var B = window.BASIC, gs = [["area", "영역별"]].concat(CU_GS.filter(function (x) { return cuGrp(x[1]).length; }).map(function (x) { return [x[0], x[2]]; })), on = gs.some(function (x) { return x[0] === sub; }) ? sub : "area";
       var cg = CU_GS.filter(function (x) { return x[0] === on; })[0];
-      paint(pills(gs, on) + '<ul class="as-l">' + (cg ? cuGrp(cg[1]).map(function (u) { return row(cuNo(u) + "  " + u.name, trBtn("cu|" + u.id, u.name + " 개념", "개념") + trBtn("cuq|" + u.id, u.name + " 문제", "문제")); }) :
-        B.areas.map(function (a) { return row(a.name, [1, 2, 3].map(function (l) { return trBtn("ar|" + a.id + "|" + l, a.name + " " + l + "단계", l + "단계"); }).join("")); })).join("") + "</ul>");
+      paint((cg ? bar(pills(gs, on)) : pills(gs, on)) + '<ul class="as-l">' + (cg ? cuGrp(cg[1]).map(function (u) { return '<li><span class="as-t">' + esc(cuNo(u) + "  " + u.name) + cnt(1, (u.sets["1"] || []).length) + '</span><span class="as-c">' + one("cx|" + u.id, cuNo(u) + " " + u.name) + "</span></li>"; }) :
+        B.areas.map(function (a) { return row(a.name, [1, 2, 3].map(function (l) { return trBtn("ar|" + a.id + "|" + l, a.name + " " + l + "단계", l + "단계"); }).join("") + trBtn("arx|" + a.id, a.name + " 전체", "전체")); })).join("") + "</ul>");
     }).catch(fail);
     return masLoad().then(function () {
       var b = Number(sub) === 2 ? 2 : 1;
-      paint(pills([[1, "공통국어1"], [2, "공통국어2"]], b) + masBigs(b).map(function (G) {
-        return '<div class="sp-h"><h3>' + esc(G.no + ". " + G.t) + "</h3>" + trBtn("big|" + b + "|" + G.no, "공통국어" + b + " " + G.no + "단원 점검", "단원 점검") + "</div>" + G.us.map(function (u) {
-          return '<ul class="as-l"><li class="as-u"><span class="as-t">' + esc(u.u + "  " + masBig(u.t)[1]) + '</span><span class="as-c">' + trBtn("uq|" + b + "|" + u.u, "공통국어" + b + " " + u.u + " 문제", "문제 모두") + "</span></li>" +
-            masTC(b, u.u).map(function (c) { return row(c.name, trBtn("c|" + c.c, c.name + " 개념", "개념") + (c.keys.some(function (k) { return !masIsBig(k); }) ? trBtn("cq|" + c.c, c.name + " 문제", "문제") : "")); }).join("") + "</ul>";
-        }).join("");
+      paint(bar(pills([[1, "공통국어1"], [2, "공통국어2"]], b)) + masBigs(b).map(function (G) {
+        var bt = "공통국어" + b + " " + G.no + "단원";
+        return '<div class="sp-h"><h3>' + esc(G.no + ". " + G.t) + '</h3><span class="sp"></span>' + one("ub|" + b + "|" + G.no, bt, "단원 전체 담기") + '</div><ul class="as-l">' + G.us.map(function (u) {
+          return '<li><span class="as-t">' + esc(u.u + "  " + masBig(u.t)[1]) + cnt(masTC(b, u.u).length ? 1 : 0, masOwn(b, u.u).length) + '</span><span class="as-c">' + one("u1|" + b + "|" + u.u, "공통국어" + b + " " + u.u + " " + masBig(u.t)[1]) + "</span></li>";
+        }).join("") + (TRM === "c" ? "" : '<li><span class="as-t">단원 점검 <small class="muted">' + masItemsOf(b, G.no + "-0").length + '문항</small></span><span class="as-c">' + trBtn("big|" + b + "|" + G.no, bt + " 점검", "담기") + "</span></li>") + "</ul>";
       }).join(""));
     }).catch(fail);
   }
@@ -1133,7 +1157,7 @@
     var g = CU_GS.filter(function (x) { return x[1] === (u.grp || ""); })[0], ks = u.sets["1"] || [];
     return '<div class="crumbs"><a href="#/">홈</a><i>›</i><a href="#/basic">기초학력</a><i>›</i><a href="#/basic/' + g[0] + '">' + g[2] + "</a><i>›</i>" + cuNo(u) + '</div><h1 class="title"><span class="cu-no big">' + cuNo(u) + "</span> " + esc(u.name) + "</h1>" +
       '<nav class="sp-tabs"><a href="#/basic/' + u.id + '"' + (q ? "" : ' class="on"') + '>개념</a><a href="#/basic/' + u.id + '/q"' + (q ? ' class="on"' : "") + ">문제 <small>" + ks.length + '</small></a><span class="sp"></span>' +
-      (q ? trBtn("cuq|" + u.id, u.name + " 문제") + (asgCan() ? '<button type="button" class="btn sm line" data-asg>이것만 과제로 내기</button>' : "") : trBtn("cu|" + u.id, u.name + " 개념")) + "</nav>";
+      trBtn("cx|" + u.id + "|a", cuNo(u) + " " + u.name) + (q ? (asgCan() ? '<button type="button" class="btn sm line" data-asg>이것만 과제로 내기</button>' : "") : "") + "</nav>";
   }
   function cuBody(u) {
     return vizGrid(((window.VIZ || {}).cu || {})[u.id]) + '<div class="cu-know">' + u.know.map(function (t) { return "<p>" + esc(t) + "</p>"; }).join("") + "</div>" +
@@ -2714,7 +2738,7 @@
   }
   function masConceptBlock(c, b, uu) {
     var ks = c.keys.filter(function (k) { return !masIsBig(k); }), my = masMine(ks);
-    return '<section class="mas-c" id="c-' + esc(c.c) + '"><div class="mas-c-h"><h3>' + esc(c.name) + "</h3>" + (!T() && my.n ? masChip(my.st) : "") + '<span class="sp"></span>' + trBtn("c|" + c.c, c.name + " 개념") + "</div>" +
+    return '<section class="mas-c" id="c-' + esc(c.c) + '"><div class="mas-c-h"><h3>' + esc(c.name) + "</h3>" + (!T() && my.n ? masChip(my.st) : "") + "</div>" +
       (T() ? '<p class="muted small">' + esc(c.c + " · " + c.std) + "</p>" : "") + vizFig(c.c) +
       (c.desc ? '<details class="more"' + (vz(c.c) ? "" : " open") + "><summary>자세히</summary><p>" + esc(c.desc) + "</p></details>" : "") + "</section>";
   }
@@ -2727,12 +2751,12 @@
       '<h1 class="title"><span class="cu-no big">' + esc(uu) + "</span> " + esc(t[1]) + "</h1>" +
       (T() ? '<div class="std-box small"><span class="lb">성취기준</span><b>' + (u.std || []).map(esc).join(" ") + "</b> · 교과서 " + u.p + "쪽</div>" : "") +
       '<nav class="sp-tabs"><a href="' + root + '"' + (tab === "c" ? ' class="on"' : "") + '>개념</a><a href="' + root + '/q"' + (tab === "q" ? ' class="on"' : "") + ">문제 <small>" + own.length + "</small></a>" + (base.length ? '<a href="' + root + '/base"' + (tab === "base" ? ' class="on"' : "") + ">기초 다지기</a>" : "") +
-      '<span class="sp"></span>' + (tab === "q" ? trBtn("uq|" + b + "|" + uu, bk.name + " " + uu + " 문제") : "") + "</nav>";
+      '<span class="sp"></span>' + (tab === "base" ? "" : trBtn("u1|" + b + "|" + uu + "|a", bk.name + " " + uu + " " + t[1])) + "</nav>";
     if (tab === "c") html += '<div class="mas-cs">' + tc.map(function (c) { return masConceptBlock(c, b, uu); }).join("") + "</div>" + '<div class="sp-go"><a class="btn dark" href="' + root + '/q">문제 풀기</a></div>';
     else if (tab === "q") html += masItemsHtml(own);
-    else html += base.map(function (c) {
-      return '<section class="mas-c"><div class="mas-c-h"><h3>' + esc(c.name) + "</h3>" + (!T() ? masChip(masMine(c.keys).st) : "") + '<a class="btn sm line" href="#/basic/' + c.cu + '">개념 보기</a><span class="sp"></span>' + trBtn("cq|" + c.c, c.name + " 문제") + "</div>" + masItemsHtml(c.keys) + "</section>";
-    }).join("");
+    else { var cuSeen = {}; html += base.map(function (c) {
+      return '<section class="mas-c"><div class="mas-c-h"><h3>' + esc(c.name) + "</h3>" + (!T() ? masChip(masMine(c.keys).st) : "") + '<a class="btn sm line" href="#/basic/' + c.cu + '">개념 보기</a><span class="sp"></span>' + (cuSeen[c.cu] ? "" : (cuSeen[c.cu] = 1, trBtn("cx|" + c.cu + "|a", "따라잡기 " + cuNo(basicArea(c.cu)), "＋ 따라잡기 " + cuNo(basicArea(c.cu)) + " 담기"))) + "</div>" + masItemsHtml(c.keys) + "</section>";
+    }).join(""); }
     html += '<div class="basic-next">' + (pv ? '<a class="btn line" href="#/mas/u/' + b + "/" + pv.u + '">← ' + pv.u + "</a>" : '<a class="btn line" href="#/mas/' + b + '">목록</a>') + (nx ? '<a class="btn line" href="#/mas/u/' + b + "/" + nx.u + '">' + nx.u + " " + esc(masBig(nx.t)[1]) + " →</a>" : '<a class="btn line" href="#/mas/' + b + '">목록</a>') + "</div></main>";
     h(shell("mas", html));
     masOpenKq();
@@ -2831,8 +2855,8 @@
     document.getElementById("gdRe").onclick = function () { box.innerHTML = '<div class="loading">불러오는 중…</div>'; gdLoad(ph, b, true); };
     var cv = document.getElementById("gdCsv"); if (cv) cv.onclick = function () { gdCsv(ph, b, S, asg); };
     if (wl.length) {
-      var w = document.createElement("div"); w.className = "gd-weak"; w.innerHTML = "<b>대상 학생이 어려워하는 개념</b>" + wl.map(function (c) { return '<span class="mas-cchip weak">' + esc(MASX.C[c].name) + " <small>" + weak[c] + "명</small></span>"; }).join("") + '<button type="button" class="btn sm line">이 개념으로 과제 만들기</button>';
-      w.querySelector("button").onclick = function () { wl.forEach(function (c) { var C = MASX.C[c]; [["c|" + c, C.name + " 개념"], ["cq|" + c, C.name + " 문제"]].forEach(function (y) { if (trAt(y[0]) < 0) tray().push({ i: y[0], t: y[1] }); }); }); trSave(); gdSet(ph + "|" + b); location.hash = "#/assign/mas/" + b; };
+      var w = document.createElement("div"); w.className = "gd-weak"; w.innerHTML = "<b>대상 학생이 어려워하는 개념</b>" + wl.map(function (c) { return '<span class="mas-cchip weak">' + esc(MASX.C[c].name) + " <small>" + weak[c] + "명</small></span>"; }).join("") + '<button type="button" class="btn sm line">이 단원으로 과제 만들기</button>';
+      w.querySelector("button").onclick = function () { wl.forEach(function (c) { var u = MASX.C[c].u, U = masUnit(b, u); trAdd("u1|" + b + "|" + u + "|a", masBook(b).name + " " + u + " " + masBig(U && U.t)[1]); }); trSave(); gdSet(ph + "|" + b); location.hash = "#/assign/mas/" + b; };
       box.querySelector(".sp-h").insertAdjacentElement("beforebegin", w);
     }
   }
@@ -2890,7 +2914,7 @@
   function gdSendHtml() {
     var g = gdTo(); if (!g) return "";
     return '<div class="gd-to"><p><b>' + gdLab(g.ph, g.b) + '</b> <span id="gdWho">대상 학생을 불러오는 중…</span><button type="button" id="gdOff" aria-label="지도 과제 취소">✕</button></p>' +
-      '<label>제목<input class="input" id="gdTi" maxlength="60" value="' + esc(GDF.t == null ? "국어 과제 " + gdDay(Date.now()) : GDF.t) + '"></label><label>마감일<input class="input" type="date" id="gdDu" value="' + esc(GDF.d || "") + '"></label></div>';
+      '<label>제목<input class="input" id="gdTi" maxlength="60" value="' + esc(GDF.t == null ? trTitle() || "국어 과제 " + gdDay(Date.now()) : GDF.t) + '"></label><label>마감일<input class="input" type="date" id="gdDu" value="' + esc(GDF.d || "") + '"></label></div>';
   }
   function gdSendBind(go) {
     var g = gdTo(); if (!g) return; var R = null;
