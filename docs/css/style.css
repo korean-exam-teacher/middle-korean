@@ -650,6 +650,7 @@ details.kq.hp-exam > summary .st { display: none; }
 /* v178: 공통국어 따라잡기 */
 .cu-h { font-family: var(--serif, serif); font-size: 24px; font-weight: 500; margin: 46px 0 6px; padding-top: 26px; border-top: 1px solid var(--line, #E7E7E4); }
 .cu-h2 { font-family: var(--serif, serif); font-size: 20px; font-weight: 500; margin: 38px 0 12px; }
+.cu-h3 { font-family: var(--serif, serif); font-size: 19px; font-weight: 500; margin: 34px 0 4px; }
 .cu-h2 small { font-family: var(--sans, sans-serif); font-size: 13px; color: var(--text-sub, #62625E); margin-left: 6px; }
 .cu-no { display: block; font-size: 12.5px; letter-spacing: .04em; color: var(--brand, #2F4F7F); margin-bottom: 2px; }
 .cu-no.big { display: inline; font-size: .62em; margin-right: 8px; vertical-align: .12em; }

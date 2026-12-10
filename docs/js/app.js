@@ -505,7 +505,7 @@
     if (/공국/.test(code)) loadBasic().then(function () {
       var box = document.getElementById("basic-help"), us = (window.BASIC.units || []).filter(function (u) { return (u.stds || []).indexOf(code) >= 0; });
       if (!box || !us.length) return;
-      box.innerHTML = '<div class="cu-rel"><b>기초가 부족하면</b><span class="muted small">‘기초학력 증진 › 공통국어 따라잡기’에서 이 성취기준의 개념을 쉬운 말로 먼저 정리하고 확인 문제를 풀 수 있습니다.</span><div class="cu-go">' + cuLinkBtns(us.map(function (u) { return u.no; })) + "</div></div>";
+      box.innerHTML = '<div class="cu-rel"><b>기초가 부족하면</b><span class="muted small">‘기초학력 증진 › 공통국어 따라잡기’에서 이 성취기준의 개념을 쉬운 말로 먼저 정리하고 확인 문제를 풀 수 있습니다.</span><div class="cu-go">' + cuLinks(us) + "</div></div>";
     }).catch(function () {});
   }
 
@@ -865,11 +865,17 @@
 
   /* ───────── 기초학력 증진 (#/basic, #/basic/<영역>/<단계>) — data/basic.js ───────── */
   var basicP = null;
+  var CU_MORE = [
+    "basic-cu-a1.js?v=185"
+  ];
   function loadBasic() {
     if (!basicP) basicP = new Promise(function (res, rej) { if (window.BASIC) return res(); var x = document.createElement("script"); x.src = "data/basic.js?v=181"; x.onload = res; x.onerror = function () { rej(new Error("기초학력 자료를 불러오지 못했습니다.")); }; document.body.appendChild(x); })
       /* v178: 공통국어 따라잡기(data/basic-cu.js) — 단원을 BASIC.units 로, 문항·지문은 BASIC 에 함께 넣는다(못 받아도 기존 영역은 그대로 쓴다) */
       .then(function () { return new Promise(function (res) { if (window.BASIC_CU) return res(); var x = document.createElement("script"); x.src = "data/basic-cu.js?v=178"; x.onload = res; x.onerror = res; document.body.appendChild(x); }); })
+      /* v185: 더하는 단원 묶음(data/basic-cu-*.js, BASIC_CU_ADD) — 보정 자료 주제(grp "more")·늘품이(grp "nup"). 한 묶음을 못 받아도 나머지는 그대로 쓴다 */
+      .then(function () { return Promise.all(CU_MORE.map(function (f) { return new Promise(function (res) { var x = document.createElement("script"); x.src = "data/" + f; x.onload = res; x.onerror = res; document.body.appendChild(x); }); })); })
       .then(function () { var B = window.BASIC, C = window.BASIC_CU; if (!C || B.units) return;
+        (window.BASIC_CU_ADD || []).slice().sort(function (x, y) { return x.seq - y.seq; }).forEach(function (m) { C.units = C.units.concat(m.units); ["items", "passages"].forEach(function (f) { Object.keys(m[f]).forEach(function (k) { C[f][k] = m[f][k]; }); }); });
         B.units = C.units; B.units.forEach(function (u) { u.unit = 1; });
         Object.keys(C.items).forEach(function (k) { B.items[k] = C.items[k]; }); Object.keys(C.passages).forEach(function (k) { B.passages[k] = C.passages[k]; }); })
       /* v184: 최소 성취수준 보장지도(data/mas.js) — 보장지도 문항도 기초학력 문항처럼 쓴다(오답 노트·담은 문항·과제) */
@@ -879,7 +885,7 @@
   }
   function isBasicKey(k) { return /^basic:/.test(k || ""); }
   function basicArea(id) { var B = window.BASIC; return (B.areas || []).concat(B.units || []).filter(function (a) { return a.id === id; })[0]; }
-  function basicLab(a, lv) { return a.unit ? "따라잡기 " + a.no + "단원" : a.name + " " + lv + "단계"; }
+  function basicLab(a, lv) { return a.unit ? (a.grp === "nup" ? cuNo(a) : "따라잡기 " + cuNo(a)) : a.name + " " + lv + "단계"; }
   function basicItem(key) {
     var B = window.BASIC, x = B.items[key]; if (!x) return null;
     var p = key.split(":"), a = basicArea(p[1]), lv = Number(p[2]), n = Number(p[3]);
@@ -898,18 +904,23 @@
       (!T() ? '<div class="bar"><i style="width:' + Math.round(ok / Math.max(1, n) * 100) + '%"></i></div>' : "") + "</span></a>";
   }
   function basicBanner() {
-    return '<a class="basic-banner" href="#/basic"><span class="bb-t">기초학력 증진</span><span class="bb-d">어휘 · 맞춤법 · 문장과 문법 · 읽기 · 문학 · 화법 · 작문 — 1단계부터 차근차근 · 공통국어 따라잡기 12단원</span><span class="bb-go">들어가기 →</span></a>';
+    return '<a class="basic-banner" href="#/basic"><span class="bb-t">기초학력 증진</span><span class="bb-d">어휘 · 맞춤법 · 문장과 문법 · 읽기 · 문학 · 화법 · 작문 — 1단계부터 차근차근 · 공통국어 따라잡기</span><span class="bb-go">들어가기 →</span></a>';
   }
   /* v178: 공통국어 따라잡기 — 단원 카드, 단원 머리(알아두기·개념 정리), 단원 꼬리(이어 공부하기·출처·앞뒤 단원) */
+  /* v185: 단원 묶음 — 자료집 12단원(grp 없음), 보정 자료로 더 배우기(grp "more", 13단원부터), 늘품이로 쉽게 시작하기(grp "nup", 번호 따로) */
+  function cuNo(u) { return u.grp === "nup" ? "늘품이 " + u.no : u.no + "단원"; }
+  function cuGrp(g) { return (window.BASIC.units || []).filter(function (u) { return (u.grp || "") === g; }); }
   function cuCard(u) {
     var ks = u.sets["1"] || [], ok = 0; ks.forEach(function (k) { if (progress.solved[k] && progress.solved[k].ok) ok++; });
-    return '<a class="subj c-basic" href="#/basic/' + u.id + '"><span class="spine"></span><span class="in"><span class="cu-no">' + u.no + "단원</span><h3>" + esc(u.name) + '</h3><span class="meta">개념 ' + u.cards.length + "장 · 확인 문제 " + ks.length + "문항</span>" +
+    return '<a class="subj c-basic" href="#/basic/' + u.id + '"><span class="spine"></span><span class="in"><span class="cu-no">' + cuNo(u) + "</span><h3>" + esc(u.name) + '</h3><span class="meta">개념 ' + u.cards.length + "장 · 확인 문제 " + ks.length + "문항</span>" +
       (!T() ? '<div class="bar"><i style="width:' + Math.round(ok / Math.max(1, ks.length) * 100) + '%"></i></div>' : "") + "</span></a>";
   }
   /* v179: 기초 영역 ↔ 공통국어 따라잡기 단원 대응(영역 화면·단원 화면·성취기준 학습 화면에서 서로 잇는다) */
   var AREA_CU = { vocab: [3, 1], spell: [11, 5], sent: [11, 4], fact: [3, 9, 10], infer: [9, 10, 12], lit: [6, 7], speak: [1, 2, 8], write: [4, 9] };   /* v181: 화법·작문 영역 */
-  function cuByNo(n) { return (window.BASIC.units || []).filter(function (u) { return u.no === n; })[0]; }
-  function cuLinkBtns(nos) { return nos.map(cuByNo).filter(Boolean).map(function (u) { return '<a class="btn sm line" href="#/basic/' + u.id + '">' + u.no + "단원 " + esc(u.name) + "</a>"; }).join(""); }
+  function cuByNo(n) { return (window.BASIC.units || []).filter(function (u) { return u.grp !== "nup" && u.no === n; })[0]; }
+  function cuLinks(us) { return us.map(function (u) { return '<a class="btn sm line" href="#/basic/' + u.id + '">' + cuNo(u) + " " + esc(u.name) + "</a>"; }).join(""); }
+  function nupOfCu(n) { return cuGrp("nup").filter(function (u) { return (u.rel || []).indexOf(n) >= 0; }); }
+  function cuLinkBtns(nos) { return cuLinks(nos.map(cuByNo).filter(Boolean)); }
   function areaOfCu(n) { return (window.BASIC.areas || []).filter(function (a) { return (AREA_CU[a.id] || []).indexOf(n) >= 0; }); }
   function basicFlow() {
     return '<ol class="basic-flow"><li><b>① 진단</b><span>영역마다 1단계를 풀어 보고, 많이 틀린 영역을 찾습니다.</span></li>' +
@@ -925,19 +936,24 @@
     return x + (c.src && CU_SRC[c.src] ? '<p class="cu-src">' + CU_SRC[c.src] + "</p>" : "") + "</section>";
   }
   function cuHead(u) {
-    return '<h1 class="title"><span class="cu-no big">' + u.no + "단원</span> " + esc(u.name) + "</h1>" + (u.full ? '<p class="muted small">자료집 단원 이름: ' + esc(u.full) + "</p>" : "") +
+    return '<h1 class="title"><span class="cu-no big">' + cuNo(u) + "</span> " + esc(u.name) + "</h1>" + (u.full ? '<p class="muted small">자료집 단원 이름: ' + esc(u.full) + "</p>" : "") +
       '<p class="sub"><b>이 단원을 마치면</b> ' + esc(u.goal) + "</p>" +
-      '<div class="cu-know"><b>알아두기</b>' + u.know.map(function (t) { return "<p>" + esc(t) + "</p>"; }).join("") + '<span class="cu-src">한국교육과정평가원, 「고등학교 공통국어 학습지원교육자료집」 ' + u.no + "단원(학생용)</span></div>" +
+      '<div class="cu-know"><b>알아두기</b>' + u.know.map(function (t) { return "<p>" + esc(t) + "</p>"; }).join("") + '' + (u.grp ? "" : '<span class="cu-src">한국교육과정평가원, 「고등학교 공통국어 학습지원교육자료집」 ' + u.no + "단원(학생용)</span>") + "</div>" +
       '<h2 class="cu-h2">개념 정리</h2><div class="cu-cards">' + u.cards.map(cuConcept).join("") + "</div>";
   }
   function cuFoot(u) {
-    var B = window.BASIC, i = B.units.indexOf(u), pv = B.units[i - 1], nx = B.units[i + 1];
+    var L = cuGrp(u.grp || ""), i = L.indexOf(u), pv = L[i - 1], nx = L[i + 1], nup = u.grp === "nup";
     var st = (u.stds || []).map(function (c) { var f = window.KOREAN && KOREAN.find(c); return f ? '<a class="btn sm line" href="#/learn/' + encodeURIComponent(c) + '">' + esc(c) + " " + esc(f.std.title || "") + "</a>" : ""; }).join("");
-    var ar = areaOfCu(u.no).map(function (x) { return '<a class="btn sm line" href="#/basic/' + x.id + '/1">' + esc(x.name) + " 1단계</a>"; }).join("");
-    return (st ? '<h2 class="cu-h2">이어서 공부하기</h2><p class="muted small">이 단원과 이어지는 성취기준 학습 화면입니다. 개념 설명과 기출 문제를 더 볼 수 있습니다.</p><div class="cu-go">' + st + "</div>" : "") +
+    var ar = (nup ? [] : areaOfCu(u.no)).map(function (x) { return '<a class="btn sm line" href="#/basic/' + x.id + '/1">' + esc(x.name) + " 1단계</a>"; }).join("");
+    var np = cuLinks(nup ? (u.rel || []).map(cuByNo).filter(Boolean) : nupOfCu(u.no));
+    var note = nup ? "이 주제는 기초학력 진단-보정 시스템 「늘품이」(고등학교 1학년 B·C형 국어) ‘" + esc(u.a) + "’의 짜임을 따라 「국어의 모든 것」이 새로 쓴 것입니다." :
+      u.grp ? "이 단원은 기초학력 진단-보정 시스템 보정 자료(고등학교 진단+A형 국어) ‘" + esc(u.a) + "’의 짜임을 따라 「국어의 모든 것」이 새로 쓴 것입니다." :
+      "이 단원은 한국교육과정평가원 「고등학교 공통국어 학습지원교육자료집」 " + u.no + "단원과 기초학력 진단-보정 시스템 보정 자료 ‘" + esc(u.a) + "’를 바탕으로 했습니다. 자료집의 활동지 전체는 선생님께 받을 수 있습니다.";
+    return (np ? '<h2 class="cu-h2">' + (nup ? "공통국어 단원으로 올라가기" : "더 쉽게 시작하려면") + '</h2><p class="muted small">' + (nup ? "문제를 다 맞혔다면 같은 내용을 다루는 ‘공통국어 따라잡기’ 단원을 풀어 보세요." : "확인 문제가 어려웠다면 같은 내용을 더 쉽게 풀어 놓은 ‘늘품이’ 주제부터 읽어 보세요.") + '</p><div class="cu-go">' + np + "</div>" : "") +
+      (st ? '<h2 class="cu-h2">이어서 공부하기</h2><p class="muted small">이 단원과 이어지는 성취기준 학습 화면입니다. 개념 설명과 기출 문제를 더 볼 수 있습니다.</p><div class="cu-go">' + st + "</div>" : "") +
       (ar ? '<h2 class="cu-h2">기초부터 다지려면</h2><p class="muted small">확인 문제가 어려웠다면 이 단원과 이어지는 기초 영역을 1단계부터 풀어 보세요.</p><div class="cu-go">' + ar + "</div>" : "") +
-      '<p class="cu-note">이 단원은 한국교육과정평가원 「고등학교 공통국어 학습지원교육자료집」 ' + u.no + "단원과 기초학력 진단-보정 시스템 보정 자료 ‘" + esc(u.a) + "’를 바탕으로 했습니다. 자료집의 활동지 전체는 선생님께 받을 수 있습니다.</p>" +
-      '<div class="basic-next">' + (pv ? '<a class="btn line" href="#/basic/' + pv.id + '">← ' + pv.no + "단원</a>" : '<a class="btn line" href="#/basic">단원 목록</a>') + (nx ? '<a class="btn dark" href="#/basic/' + nx.id + '">' + nx.no + "단원 " + esc(nx.name) + " →</a>" : '<a class="btn dark" href="#/basic">단원 목록</a>') + "</div>";
+      '<p class="cu-note">' + note + "</p>" +
+      '<div class="basic-next">' + (pv ? '<a class="btn line" href="#/basic/' + pv.id + '">← ' + cuNo(pv) + "</a>" : '<a class="btn line" href="#/basic">단원 목록</a>') + (nx ? '<a class="btn dark" href="#/basic/' + nx.id + '">' + cuNo(nx) + " " + esc(nx.name) + " →</a>" : '<a class="btn dark" href="#/basic">단원 목록</a>') + "</div>";
   }
   /* ───────── v182: 오늘의 5문항 · 내 진단 결과 ─────────
      기초학력 영역의 1·2단계 문항만 쓴다(따라잡기 단원, 3단계 학력평가는 빼고 — 5분 안에 풀 수 있게).
@@ -1074,11 +1090,13 @@
           '<div class="basic-lv">' + B.levels.map(function (l) { return '<div><b>' + esc(l.name) + " · " + esc(l.title) + "</b><span>" + esc(l.desc) + "</span></div>"; }).join("") + "</div>" +
           '<div class="grid ' + (B.areas.length > 6 ? "g4" : "g3") + '">' + B.areas.map(basicCard).join("") + "</div>" +
           (B.units && B.units.length ? '<h2 class="cu-h" id="cu">공통국어 따라잡기</h2><p class="sub">고등학교 공통국어에서 꼭 알아야 할 열두 단원을 ‘알아두기 → 개념 정리 → 확인 문제’ 차례로 따라갑니다. 한국교육과정평가원 「고등학교 공통국어 학습지원교육자료집」의 단원 체계를 따랐습니다.</p>' +
-            '<div class="grid g3">' + B.units.map(cuCard).join("") + "</div>" : "") + "</main>";
+            '<div class="grid g3">' + cuGrp("").map(cuCard).join("") + "</div>" : "") +
+          (cuGrp("more").length ? '<h3 class="cu-h3">더 배우기</h3><p class="sub">열두 단원에서 다루지 않은 공통국어 주제입니다. 기초학력 진단-보정 시스템 보정 자료의 주제를 따라 새로 썼습니다.</p><div class="grid g3">' + cuGrp("more").map(cuCard).join("") + "</div>" : "") +
+          (cuGrp("nup").length ? '<h3 class="cu-h3">늘품이로 쉽게 시작하기</h3><p class="sub">단원이 어려우면 여기서 시작하세요. 꼭 필요한 개념만 쉬운 말로 풀고, 짧은 문제로 확인합니다.</p><div class="grid g3">' + cuGrp("nup").map(cuCard).join("") + "</div>" : "") + "</main>";
         return h(shell("basic", html));
       }
       if (a.unit) {
-        var keysU = a.sets["1"] || [], htmlU = '<main class="wrap">' + '<div class="crumbs"><a href="#/">홈</a><i>›</i><a href="#/basic">기초학력 증진</a><i>›</i><a href="#/basic">공통국어 따라잡기</a><i>›</i>' + a.no + "단원</div>" + cuHead(a);
+        var keysU = a.sets["1"] || [], htmlU = '<main class="wrap">' + '<div class="crumbs"><a href="#/">홈</a><i>›</i><a href="#/basic">기초학력 증진</a><i>›</i><a href="#/basic">공통국어 따라잡기</a><i>›</i>' + cuNo(a) + "</div>" + cuHead(a);
         var segsU = [], curU = null;
         keysU.forEach(function (k) {
           var it = basicItem(k);
@@ -1094,7 +1112,7 @@
         });
         h(shell("basic", htmlU + cuFoot(a) + "</main>"));
         $app.querySelectorAll(".kq").forEach(function (d) { openKq(d); });
-        var abU = $app.querySelector("[data-asg]"); if (abU) abU.onclick = function () { asgGo(asgFromKeys(keysU), a.no + "단원 문항", { title: "공통국어 따라잡기 " + a.no + "단원", msg: "‘불휘 기픈 남ᄀᆞᆫ’ 기초학력 증진의 ‘공통국어 따라잡기 " + a.no + "단원’에서 개념 정리를 먼저 읽고 풀어 보세요." }); };
+        var abU = $app.querySelector("[data-asg]"); if (abU) abU.onclick = function () { asgGo(asgFromKeys(keysU), cuNo(a) + " 문항", { title: "공통국어 따라잡기 " + cuNo(a), msg: "‘불휘 기픈 남ᄀᆞᆫ’ 기초학력 증진의 ‘공통국어 따라잡기 " + cuNo(a) + "’에서 개념 정리를 먼저 읽고 풀어 보세요." }); };
         return;
       }
       lv = Number(lv) || 1; if (lv < 1 || lv > 3) lv = 1;
