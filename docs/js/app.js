@@ -609,7 +609,7 @@
       go.disabled = bad || !all.length || all.length > ASG_MAX;
       m.textContent = bad ? "불러오지 못한 자료가 있습니다. 빼거나 새로 고쳐 주세요." : !all.length ? "담은 자료에 문항이 없습니다." : all.length > ASG_MAX ? "모두 " + all.length + "문항입니다. " + ASG_MAX + "문항까지 낼 수 있으니 자료를 줄여 주세요." : "모두 " + all.length + "문항";
       m.classList.toggle("over", bad || all.length > ASG_MAX);
-      var th = document.getElementById("gdTh"); if (th && GDF.th == null && !gdTo() && all.length && window.KMA && KMA.themeAuto) th.value = KMA.themeAuto(all, "", "");   /* v193: 담은 자료로 테마를 정해 보인다(고쳐 쓸 수 있다) */
+      var th = document.getElementById("gdTh"); if (th && GDF.th == null && !gdTo() && all.length && window.KMA && KMA.themeAuto) { var ta = KMA.themeAuto(all, "", ""); if (th.tagName === "SELECT" && !Array.prototype.some.call(th.options, function (o) { return o.value === ta; })) th.insertAdjacentHTML("afterbegin", "<option>" + esc(ta) + "</option>"); th.value = ta; }   /* v193: 담은 자료로 테마를 정해 보인다(고쳐 쓸 수 있다) */
       go.onclick = function () { if (gdTo() || gdDirect()) return gdSend(all, go); asgGo(all, "담은 자료", { title: trTitle(), theme: gdTo() ? "최소 성취수준 보장지도" : "" }); };
     });
   }
@@ -2932,7 +2932,7 @@
   function gdDirect() { return !!(window.KMA && KMA.call && masIsT()); }
   function gdSendHtml() {
     var g = gdTo(); if (!g && (!tray().length || !gdDirect())) return "";
-    return '<div class="gd-to">' + '<label>테마<input class="input" id="gdTh" list="gdThL" maxlength="20" value="' + esc(GDF.th == null ? (g ? "최소 성취수준 보장지도" : "") : GDF.th) + '"><datalist id="gdThL">' + ((window.KMA && KMA.themes && KMA.themes()) || []).map(function (t) { return '<option value="' + esc(t) + '">'; }).join("") + "</datalist></label>" + (g ? '<p><b>' + gdLab(g.ph, g.b) + '</b> <span id="gdWho">대상 학생을 불러오는 중…</span><button type="button" id="gdOff" aria-label="지도 과제 취소">✕</button></p>' :
+    return '<div class="gd-to">' + '<label>테마' + (window.KMA && KMA.thSel ? KMA.thSel("gdTh", GDF.th == null ? (g ? "최소 성취수준 보장지도" : "") : GDF.th, "input") : '<input class="input" id="gdTh" maxlength="20" value="' + esc(GDF.th || "") + '">') + "</label>" + (g ? '<p><b>' + gdLab(g.ph, g.b) + '</b> <span id="gdWho">대상 학생을 불러오는 중…</span><button type="button" id="gdOff" aria-label="지도 과제 취소">✕</button></p>' :
       '<label>학급<select class="input" id="gdCl"><option value="">불러오는 중…</option></select></label>') +
       '<label>제목 <small class="muted">고쳐 쓸 수 있어요</small><input class="input" id="gdTi" maxlength="60" value="' + esc(GDF.t == null ? trTitle() || "국어 과제 " + gdDay(Date.now()) : GDF.t) + '"></label>' +
       '<label>기한<input class="input" type="date" id="gdDu" min="' + dayOf() + '" value="' + esc(GDF.d || "") + '"></label>' +
@@ -2941,7 +2941,9 @@
   }
   function gdSendBind(go) {
     var g = gdTo(), el = function (x) { return document.getElementById(x); }; if (!el("gdTi")) return;
-    [["gdTh", "th"], ["gdTi", "t"], ["gdDu", "d"], ["gdMn", "m"], ["gdMs", "g"]].forEach(function (x) { el(x[0]).oninput = function () { GDF[x[1]] = this.value; }; });
+    if (window.KMA && KMA.thBind) KMA.thBind("gdTh");   /* v195: 내 테마 목록에서 고르거나 새로 만든다 */
+    var thE = el("gdTh"); if (thE) thE.addEventListener("change", function () { if (thE.value !== "__new") GDF.th = thE.value; });
+    [["gdTi", "t"], ["gdDu", "d"], ["gdMn", "m"], ["gdMs", "g"]].forEach(function (x) { el(x[0]).oninput = function () { GDF[x[1]] = this.value; }; });
     if (!g) {
       GDCL = GDCL || KMA.call("teacherPing", []).then(function (r) { if (!r || !r.ok) throw new Error((r && r.msg) || "선생님 아이디로 들어가야 합니다."); return KMA.call("teacherClasses", [KMA.teacher() || "fb"]); }).then(function (r) { if (!r || !r.ok) throw new Error("학급을 불러오지 못했습니다."); return r; });
       GDCL.then(function (r) {
