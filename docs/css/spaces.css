@@ -179,3 +179,5 @@ details.more > p { margin: 10px 2px 0; line-height: 1.75; word-break: keep-all; 
   #trBox:not(.open) [data-trx=all] { display: none; }
   #trBox.open { max-height: 72vh; }
 }
+.as-back { margin: -6px 0 14px; display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+.as-back a { font-weight: 700; }

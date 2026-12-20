@@ -148,7 +148,7 @@
     /* v186: 네 공간(개념·문제·기초학력·최소 성취수준). 성취기준·활동·자료실은 선생님의 '교사 자료'에만 */
     active = { middle: "concept", high: "concept", common: "concept", elective: "concept", fav: "practice", set: "practice", standards: "teacher", share: "teacher" }[active] || active;
     var nav = [["concept", "#/concept", "개념"], ["practice", "#/practice", "문제"], ["basic", "#/basic", "기초학력"], ["mas", "#/mas", "최소 성취수준"]];
-    if (asgCan()) nav.push(["assign", "#/assign", '과제 만들기<span class="kfav-n tr-n">' + (tray().length || "") + "</span>"]);
+    if (asgCan()) nav.push(["assign", "/suneung-korean/teacher.html#asg", '과제<span class="kfav-n tr-n">' + (tray().length || "") + "</span>"]);   /* v193: 과제는 첫 화면 '과제' 한 곳에서 — 자료를 고르면 이 사이트의 고르는 화면(#/assign/…)으로 온다 */
     nav.push(T() ? ["teacher", "#/teacher", "교사 자료"] : ["my", "#/my", "내 학습"]);
     return '<header class="gnb"><div class="inner">' +
       (V89 ? '<div class="logo"><span class="crumb"><a class="logo-old" href="/suneung-korean/">국어의 모든 것</a><i aria-hidden="true">›</i><a class="logo-old here" lang="okm" href="#/" aria-current="page" title="개념 학습 · 뿌리 깊은 나무는">불휘 기픈 남ᄀᆞᆫ</a></span></div>' :
@@ -608,7 +608,8 @@
       go.disabled = bad || !all.length || all.length > ASG_MAX;
       m.textContent = bad ? "불러오지 못한 자료가 있습니다. 빼거나 새로 고쳐 주세요." : !all.length ? "담은 자료에 문항이 없습니다." : all.length > ASG_MAX ? "모두 " + all.length + "문항입니다. " + ASG_MAX + "문항까지 낼 수 있으니 자료를 줄여 주세요." : "모두 " + all.length + "문항";
       m.classList.toggle("over", bad || all.length > ASG_MAX);
-      go.onclick = function () { if (gdTo() || gdDirect()) return gdSend(all, go); asgGo(all, "담은 자료", { title: trTitle() }); };
+      var th = document.getElementById("gdTh"); if (th && GDF.th == null && !gdTo() && all.length && window.KMA && KMA.themeAuto) th.value = KMA.themeAuto(all, "", "");   /* v193: 담은 자료로 테마를 정해 보인다(고쳐 쓸 수 있다) */
+      go.onclick = function () { if (gdTo() || gdDirect()) return gdSend(all, go); asgGo(all, "담은 자료", { title: trTitle(), theme: gdTo() ? "최소 성취수준 보장지도" : "" }); };
     });
   }
   function viewAssign(tab, sub) {
@@ -617,6 +618,7 @@
     if (!tab) gdSet("");   /* 메뉴로 들어오면 보통 과제 — 지도 과제는 예방·보충지도 화면의 ‘과제 만들기’로 */
     var TB = [["concept", "개념"], ["practice", "문제"], ["basic", "기초학력"], ["mas", "최소 성취수준"]];
     tab = TB.some(function (x) { return x[0] === tab; }) ? tab : "concept";
+    var TBN = { concept: "개념 학습", practice: "학력평가", basic: "기초학력", mas: "최소 성취수준 보장지도" };
     var row = function (t, chips) { return '<li><span class="as-t">' + esc(t) + '</span><span class="as-c">' + chips + "</span></li>"; };
     var pills = function (list, on) { return '<nav class="area-tabs">' + list.map(function (x) { return '<a href="#/assign/' + tab + "/" + x[0] + '"' + (String(x[0]) === String(on) ? ' class="on"' : "") + ">" + esc(x[1]) + "</a>"; }).join("") + "</nav>"; };
     var mode = function () { return '<div class="as-m" role="group" aria-label="담을 것">' + [["a", "개념과 문제"], ["q", "문제만"], ["c", "개념만"]].map(function (x) { return '<button type="button" data-asm="' + x[0] + '" aria-pressed="' + (TRM === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>"; };
@@ -626,9 +628,10 @@
     var paint = function (inner) {
       if (!/^#\/assign/.test(location.hash)) return;
       var old = document.getElementById("asPick");
-      if (old) { old.innerHTML = inner; document.querySelectorAll(".sp-tabs [data-as]").forEach(function (a) { a.classList.toggle("on", a.dataset.as === tab); }); }
+      if (old && old.dataset.tab === tab) { old.innerHTML = inner; document.querySelectorAll(".sp-tabs [data-as]").forEach(function (a) { a.classList.toggle("on", a.dataset.as === tab); }); }
       else {
-        h(shell("assign", '<main class="wrap">' + spHead("과제 만들기") + '<div class="as2"><div><nav class="sp-tabs">' + TB.map(function (x) { return '<a data-as="' + x[0] + '" href="#/assign/' + x[0] + '"' + (x[0] === tab ? ' class="on"' : "") + ">" + x[1] + "</a>"; }).join("") + '</nav><div id="asPick">' + inner + '</div></div><aside id="trBox" aria-label="담은 자료"></aside></div></main>'));
+        /* v193: 자료는 첫 화면 '과제 › 새 과제 만들기'에서 고르고 온다 — 여기서는 그 자료만 보인다(다른 자료는 '다른 자료 고르기') */
+        h(shell("assign", '<main class="wrap">' + spHead("과제 만들기 · " + TBN[tab]) + '<p class="as-back"><a href="/suneung-korean/teacher.html#new">← 다른 자료 고르기</a> <span class="muted small">고른 자료는 오른쪽 ‘담은 자료’에 모여요. 여러 자료를 섞어 한 과제로 낼 수도 있어요.</span></p><div class="as2"><div><div id="asPick" data-tab="' + tab + '">' + inner + '</div></div><aside id="trBox" aria-label="담은 자료"></aside></div></main>'));
       }
       document.querySelectorAll("[data-asm]").forEach(function (b) { b.onclick = function () { TRM = b.dataset.asm; viewAssign(tab, sub); }; });
       trPaint();
@@ -2921,16 +2924,16 @@
   function gdDirect() { return !!(window.KMA && KMA.call && masIsT()); }
   function gdSendHtml() {
     var g = gdTo(); if (!g && (!tray().length || !gdDirect())) return "";
-    return '<div class="gd-to">' + (g ? '<p><b>' + gdLab(g.ph, g.b) + '</b> <span id="gdWho">대상 학생을 불러오는 중…</span><button type="button" id="gdOff" aria-label="지도 과제 취소">✕</button></p>' :
+    return '<div class="gd-to">' + '<label>테마<input class="input" id="gdTh" list="gdThL" maxlength="20" value="' + esc(GDF.th == null ? (g ? "최소 성취수준 보장지도" : "") : GDF.th) + '"><datalist id="gdThL">' + ((window.KMA && KMA.themes && KMA.themes()) || []).map(function (t) { return '<option value="' + esc(t) + '">'; }).join("") + "</datalist></label>" + (g ? '<p><b>' + gdLab(g.ph, g.b) + '</b> <span id="gdWho">대상 학생을 불러오는 중…</span><button type="button" id="gdOff" aria-label="지도 과제 취소">✕</button></p>' :
       '<label>학급<select class="input" id="gdCl"><option value="">불러오는 중…</option></select></label>') +
-      '<label>제목<input class="input" id="gdTi" maxlength="60" value="' + esc(GDF.t == null ? trTitle() || "국어 과제 " + gdDay(Date.now()) : GDF.t) + '"></label>' +
+      '<label>제목 <small class="muted">고쳐 쓸 수 있어요</small><input class="input" id="gdTi" maxlength="60" value="' + esc(GDF.t == null ? trTitle() || "국어 과제 " + gdDay(Date.now()) : GDF.t) + '"></label>' +
       '<label>기한<input class="input" type="date" id="gdDu" min="' + dayOf() + '" value="' + esc(GDF.d || "") + '"></label>' +
       '<label>제한 시간<input class="input gd-min" type="number" inputmode="numeric" id="gdMn" min="1" max="300" step="1" placeholder="없음" value="' + esc(GDF.m || "") + '">분</label>' +
       '<label>안내 말<input class="input" id="gdMs" maxlength="400" placeholder="없음" value="' + esc(GDF.g || "") + '"></label></div>';
   }
   function gdSendBind(go) {
     var g = gdTo(), el = function (x) { return document.getElementById(x); }; if (!el("gdTi")) return;
-    [["gdTi", "t"], ["gdDu", "d"], ["gdMn", "m"], ["gdMs", "g"]].forEach(function (x) { el(x[0]).oninput = function () { GDF[x[1]] = this.value; }; });
+    [["gdTh", "th"], ["gdTi", "t"], ["gdDu", "d"], ["gdMn", "m"], ["gdMs", "g"]].forEach(function (x) { el(x[0]).oninput = function () { GDF[x[1]] = this.value; }; });
     if (!g) {
       GDCL = GDCL || KMA.call("teacherPing", []).then(function (r) { if (!r || !r.ok) throw new Error((r && r.msg) || "선생님 아이디로 들어가야 합니다."); return KMA.call("teacherClasses", [KMA.teacher() || "fb"]); }).then(function (r) { if (!r || !r.ok) throw new Error("학급을 불러오지 못했습니다."); return r; });
       GDCL.then(function (r) {
@@ -2952,7 +2955,7 @@
     if (document.getElementById("gdMn").validity.badInput || (mn && !(/^\d+$/.test(mn) && +mn >= 1 && +mn <= 300))) return say("제한 시간은 1분부터 300분까지 적어 주세요.");
     if (document.getElementById("gdDu").validity.badInput || (du && du < dayOf())) return say("기한은 오늘이나 그 뒤로 정해 주세요.");
     items.forEach(function (x) { if (x.ans) key[x.k] = x.ans; }); btn.disabled = true; m.classList.remove("over"); m.textContent = "과제를 내는 중…";
-    gdCall("saveSiteAssign", [{ title: String(GDF.t == null ? document.getElementById("gdTi").value : GDF.t).trim(), msg: GDF.g || "", due: du, cls: g ? gdName(g.ph, g.b) : GDF.c, items: items, key: key, mode: mn ? "exam" : "", min: mn ? +mn : 0 }]).then(function () {
+    gdCall("saveSiteAssign", [{ theme: String(GDF.th == null ? (document.getElementById("gdTh") || {}).value || "" : GDF.th).trim(), title: String(GDF.t == null ? document.getElementById("gdTi").value : GDF.t).trim(), msg: GDF.g || "", due: du, cls: g ? gdName(g.ph, g.b) : GDF.c, items: items, key: key, mode: mn ? "exam" : "", min: mn ? +mn : 0 }]).then(function () {
       TR = []; gdSet(""); MAS_T = null; toast("과제를 냈습니다."); trSave();
       if (g) location.hash = "#/mas/" + g.ph + "/" + g.b;
       else { var b = document.getElementById("trM"); if (b) b.innerHTML = '과제를 냈습니다. <a href="/suneung-korean/teacher.html#asg">제출 현황 보기</a>'; }
