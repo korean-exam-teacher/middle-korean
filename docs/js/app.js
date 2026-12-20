@@ -3217,6 +3217,27 @@
     order.forEach(function (g) { g.forEach(function (it) { out.push(it.hp ? asgHp(it, seen) : it.basic ? asgBasic(it, seen) : asgKichul(it, seen)); }); });
     return out;
   }
+  /* v198: 선생님 화면(/suneung-korean/teacher.html)의 '한 화면 과제 만들기'가 이 사이트 자료를 가져다 쓰는 문 — 숨은 틀(iframe) 안에서 불린다.
+     돌려주는 것은 과제 문항(asgFromKeys 꼴) 목록. 같은 지문의 문항은 첫 문항에만 지문이 실려 있다(txt.pk 로 묶임) */
+  window.KME = {
+    ready: function () { return dataReady; },
+    hpExams: function () { return HP.load().then(function () { return HP.exams().map(function (e) { return { id: e.id, y: e.y, m: e.m, g: e.g, nf: !!e.nf }; }); }); },
+    hpItems: function (eid, sel) { return HP.load().then(function () { return HP.loadText(eid); }).then(function () { return asgFromKeys(hpKeys(HP.exam(eid), sel || "")); }); },
+    basicGroups: function () {
+      return loadBasic().then(function () {
+        var B = window.BASIC, out = [];
+        CU_GS.forEach(function (g) { cuGrp(g[1]).forEach(function (u) { out.push({ id: "cu|" + u.id, g: g[2], name: cuNo(u) + " " + u.name }); }); });
+        (B.areas || []).forEach(function (a) { [1, 2, 3].forEach(function (l) { if ((a.sets[l] || []).length) out.push({ id: "ar|" + a.id + "|" + l, g: "영역별", name: a.name + " " + l + "단계" }); }); });
+        return out;
+      });
+    },
+    basicItems: function (gid) {
+      var p = String(gid).split("|");
+      return loadBasic().then(function () { var a = basicArea(p[1]), l = (a && a.sets[p[0] === "cu" ? "1" : p[2]]) || []; return l.some(isHpKey) ? HP.load().then(function () { return HP.loadFor(l.filter(isHpKey)); }).then(function () { return l; }) : l; }).then(function (l) { return asgFromKeys(l); });
+    },
+    subjects: function () { return Promise.resolve(K.SUBJECTS.filter(function (x) { return x.count; }).map(function (x) { return { id: x.id, name: x.name, areas: x.areas.map(function (a) { return { name: a.name, stds: a.standards.map(function (d) { return { code: d.code, title: d.title }; }) }; }) }; })); },
+    wsItems: function (code) { return trAll(LV.map(function (l) { return "sw|" + code + "|" + l.key; })); }
+  };
   function asgGo(items, what, pre) {
     if (!items.length) { toast("과제로 낼 문항이 없습니다."); return; }
     if (items.length > ASG_MAX && !confirm(what + "이 " + items.length + "문항입니다. 과제 하나에는 " + ASG_MAX + "문항까지 실을 수 있어 앞의 " + ASG_MAX + "문항만 냅니다. 계속할까요?")) return;
