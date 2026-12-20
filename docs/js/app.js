@@ -133,7 +133,7 @@
     var u = user();
     if (V88) return shell88(active, inner);
     var nav = [["home", "#/", "홈"], ["middle", "#/school/middle", "중학교"], ["common", "#/school/common", "고등 공통"], ["elective", "#/school/elective", "고등 선택"], ["standards", "#/standards", "성취기준"], ["fav", "#/fav", '즐겨찾기<span class="kfav-n" data-ns="hak sn">' + ((window.KFAV && KFAV.count("hak sn")) || "") + "</span>"]];
-    nav.push(["mas", "#/mas", "최소 성취수준 보장지도"]);   /* v184 */
+    /* v197: 최소 성취수준 보장지도 탭은 없앰(선생님 요청 — 나중에 새로 만들기로) */
     if (T()) { nav.push(["share", "#/share", "내 활동 자료"]); nav.push(["teacher", "#/teacher", "교사 자료실"]); }
     else nav.push(["my", "#/my", "내 학습"]);
     return '<header class="topbar"><div class="board"><div class="topbar-in">' +
@@ -147,7 +147,7 @@
   function shell88(active, inner) {
     /* v186: 네 공간(개념·문제·기초학력·최소 성취수준). 성취기준·활동·자료실은 선생님의 '교사 자료'에만 */
     active = { middle: "concept", high: "concept", common: "concept", elective: "concept", fav: "practice", set: "practice", standards: "teacher", share: "teacher" }[active] || active;
-    var nav = [["concept", "#/concept", "개념"], ["practice", "#/practice", "문제"], ["basic", "#/basic", "기초학력"], ["mas", "#/mas", "최소 성취수준"]];
+    var nav = [["concept", "#/concept", "개념"], ["practice", "#/practice", "문제"], ["basic", "#/basic", "기초학력"]];
     if (asgCan()) nav.push(["assign", "/suneung-korean/teacher.html#asg", '과제<span class="kfav-n tr-n">' + (tray().length || "") + "</span>"]);   /* v193: 과제는 첫 화면 '과제' 한 곳에서 — 자료를 고르면 이 사이트의 고르는 화면(#/assign/…)으로 온다 */
     nav.push(T() ? ["teacher", "#/teacher", "교사 자료"] : ["my", "#/my", "내 학습"]);
     return '<header class="gnb"><div class="inner">' +
@@ -468,7 +468,7 @@
 
   /* ───────── v186: 네 공간 — 개념(#/concept) · 문제(#/practice) · 기초학력(#/basic) · 최소 성취수준(#/mas) ───────── */
   function door(href, name, sub) { return '<a class="door" href="' + href + '"><b>' + name + "</b>" + (sub ? "<span>" + sub + "</span>" : "") + "</a>"; }
-  function doors() { return '<nav class="doors" aria-label="학습 공간">' + door("#/concept", "개념") + door("#/practice", "문제") + door("#/basic", "기초학력") + door("#/mas", "최소 성취수준") + "</nav>"; }
+  function doors() { return '<nav class="doors" aria-label="학습 공간">' + door("#/concept", "개념") + door("#/practice", "문제") + door("#/basic", "기초학력") + "</nav>"; }
   function spHead(name) { return '<div class="crumbs"><a href="#/">홈</a><i>›</i>' + name + '</div><h1 class="title">' + name + "</h1>"; }
   function viewConcept() {
     document.title = "개념 · 국어의 모든 것";
@@ -619,7 +619,7 @@
     document.title = "과제 만들기 · 국어의 모든 것";
     if (!asgCan()) return h(shell("", '<main class="wrap"><div class="empty">선생님 아이디로 로그인하면 쓸 수 있습니다.</div></main>'));
     if (!tab) gdSet("");   /* 메뉴로 들어오면 보통 과제 — 지도 과제는 예방·보충지도 화면의 ‘과제 만들기’로 */
-    var TB = [["concept", "개념"], ["practice", "문제"], ["basic", "기초학력"], ["mas", "최소 성취수준"]];
+    var TB = [["concept", "개념"], ["practice", "문제"], ["basic", "기초학력"]];
     tab = TB.some(function (x) { return x[0] === tab; }) ? tab : "concept";
     var TBN = { concept: "개념 학습", practice: "학력평가", basic: "기초학력", mas: "최소 성취수준 보장지도" };
     var row = function (t, chips) { return '<li><span class="as-t">' + esc(t) + '</span><span class="as-c">' + chips + "</span></li>"; };
@@ -1115,9 +1115,7 @@
         (window.BASIC_CU_ADD || []).slice().sort(function (x, y) { return x.seq - y.seq; }).forEach(function (m) { C.units = C.units.concat(m.units); ["items", "passages"].forEach(function (f) { Object.keys(m[f]).forEach(function (k) { C[f][k] = m[f][k]; }); }); });
         B.units = C.units; B.units.forEach(function (u) { u.unit = 1; });
         Object.keys(C.items).forEach(function (k) { B.items[k] = C.items[k]; }); Object.keys(C.passages).forEach(function (k) { B.passages[k] = C.passages[k]; }); })
-      /* v184: 최소 성취수준 보장지도(data/mas.js) — 보장지도 문항도 기초학력 문항처럼 쓴다(오답 노트·담은 문항·과제) */
-      .then(function () { return new Promise(function (res) { if (window.MAS) return res(); var x = document.createElement("script"); x.src = "data/mas.js?v=194"; x.onload = res; x.onerror = res; document.body.appendChild(x); }); })
-      .then(function () { masInit(); });
+      /* v197: 최소 성취수준 보장지도 자료(data/mas.js)는 없앰 — 나중에 새로 만들면 여기서 다시 불러온다 */;
     return basicP;
   }
   function isBasicKey(k) { return /^basic:/.test(k || ""); }
@@ -1749,7 +1747,7 @@
       '<div class="stat"><div class="v" style="color:var(--basic)">' + lv.b + " · " + '<span style="color:var(--adv)">' + lv.a + "</span> · " + '<span style="color:var(--ext)">' + lv.e + '</span></div><div class="l">기본 · 심화 · 발전 완료</div></div>' +
       '<div class="stat"><div class="v">' + tried + '</div><div class="l">풀어 본 기출</div></div>' +
       '<div class="stat"><div class="v">' + (tried ? Math.round(ok / tried * 100) : 0) + '%</div><div class="l">기출 정답률</div></div></div>' +
-      '<p style="margin:16px 0 0"><a class="btn line" href="#/wrong">오답 노트 · 틀린 문항 ' + wrongKeys().length + '개</a> <a class="btn line" href="#/basic/me">기초학력 진단</a> <a class="btn line" href="#/mas/diag">최소 성취수준 결과</a> <a class="btn line" href="#/fav">즐겨찾기</a></p>' +
+      '<p style="margin:16px 0 0"><a class="btn line" href="#/wrong">오답 노트 · 틀린 문항 ' + wrongKeys().length + '개</a> <a class="btn line" href="#/basic/me">기초학력 진단</a> <a class="btn line" href="#/fav">즐겨찾기</a></p>' +
       '<h2 class="h2">과목별 진도</h2><div class="scroll"><table class="tbl"><thead><tr><th>과목</th><th>구분</th><th class="n">주제</th><th style="width:40%">진도</th></tr></thead><tbody>' +
       K.SUBJECTS.filter(function (s) { return s.count; }).map(function (s) {
         var p = subjPct(s);
@@ -2963,7 +2961,7 @@
     var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = name.replace(/[\\/:*?"<>|()]/g, "") + ".csv"; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
   /* 과제 만들기 화면: 받는 사람이 지도 대상 학생일 때 — 제목·마감을 그 자리에서 적고 바로 낸다 */
-  function gdTo() { var p = GDT.split("|"); return GD[p[0]] && masIsT() ? { ph: p[0], b: Number(p[1]) === 2 ? 2 : 1 } : null; }
+  function gdTo() { return null; }   /* v197: 보장지도 지도 과제 없앰 */
   /* v189: 내는 칸 — 받는 학생·제목·기한·제한 시간. 수능·공무원 과제와 같은 자리(asg.due, mode:"exam"+min)에 적는다.
      제한 시간: 학생이 시작을 누른 때부터 흐르고, 끝나면 그때까지의 답이 저절로 제출된다. 기한: 지나도 낼 수 있고 선생님 화면에 ‘늦게 냄’으로 보인다 */
   var GDCL = null;
@@ -3311,7 +3309,7 @@
       case "assign": return viewAssign(p[1], p[2]);
       case "hp": return p[2] ? viewHpExam(p[2]) : viewHpList(Number(p[1]) || 1);
       case "basic": return viewBasic(p[1], p[2]);
-      case "mas": return viewMas(p[1], p[2], p[3], p[4], anchor);
+      case "mas": location.replace("#/"); return;   /* v197: 보장지도 탭 없앰 — 예전 주소는 첫 화면으로 */
       case "fav": return viewFav(p[1], p.slice(2).join("/"));
       case "wrong": return viewWrong();
       case "set": return viewSet();
