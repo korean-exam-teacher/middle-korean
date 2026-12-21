@@ -635,7 +635,12 @@
       if (old && old.dataset.tab === tab) { old.innerHTML = inner; document.querySelectorAll(".sp-tabs [data-as]").forEach(function (a) { a.classList.toggle("on", a.dataset.as === tab); }); }
       else {
         /* v193: 자료는 첫 화면 '과제 › 새 과제 만들기'에서 고르고 온다 — 여기서는 그 자료만 보인다(다른 자료는 '다른 자료 고르기') */
-        h(shell("assign", '<main class="wrap">' + spHead("과제 만들기 · " + TBN[tab]) + '<p class="as-back"><a href="/suneung-korean/teacher.html#new">← 다른 자료 고르기</a> <span class="muted small">고른 자료는 오른쪽 ‘담은 자료’에 모여요. 여러 자료를 섞어 한 과제로 낼 수도 있어요.</span></p><div class="as2"><div><div id="asPick" data-tab="' + tab + '">' + inner + '</div></div><aside id="trBox" aria-label="담은 자료"></aside></div></main>'));
+        /* v200: 과제 만들기는 사이트 머리(불휘 기픈 남ᄀᆞᆫ)·바닥글·떠 있는 단추 없이, 선생님 화면처럼 깔끔한 전용 화면으로 */
+        var AT = [["concept", "개념 학습"], ["practice", "학력평가"], ["basic", "기초학력"]].concat(tab === "mas" ? [["mas", "보장지도"]] : []);
+        document.body.classList.add("asg-mode");
+        h('<header class="asg-top"><div class="asg-in"><a class="asg-back" href="/suneung-korean/teacher.html#asg">← 과제 목록</a><b class="asg-ttl">과제 만들기</b>' +
+          '<nav class="asg-tabs" aria-label="자료">' + AT.map(function (x) { return '<a href="#/assign/' + x[0] + '"' + (x[0] === tab ? ' class="on" aria-current="page"' : "") + ">" + x[1] + "</a>"; }).join("") + '</nav><a class="asg-oth" href="/suneung-korean/teacher.html#new">다른 자료(수능·논술 등)</a></div></header>' +
+          '<main class="wrap asg-main"><div class="as2"><div><div id="asPick" data-tab="' + tab + '">' + inner + '</div></div><aside id="trBox" aria-label="담은 자료"></aside></div></main>');
       }
       document.querySelectorAll("[data-asm]").forEach(function (b) { b.onclick = function () { TRM = b.dataset.asm; viewAssign(tab, sub); }; });
       trPaint();
@@ -643,11 +648,15 @@
     var fail = function (e) { paint('<div class="empty">' + esc(e.message || "불러오지 못했습니다.") + "</div>"); };
     if (tab === "concept") {
       var S = K.SUBJECTS.filter(function (s) { return s.count; }), s = K.subject(sub) || K.subject("hs-common1") || S[0];
-      return paint(bar(pills(S.map(function (x) { return [x.id, x.name]; }), s.id)) + s.areas.map(function (a) {
+      /* v200: 과목 단추 12개 대신 고르는 칸 하나 */
+      var sel = '<label class="as-subj">과목 <select data-subj>' + S.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === s.id ? " selected" : "") + ">" + esc(x.name) + "</option>"; }).join("") + "</select></label>";
+      var r0 = paint(bar(sel) + s.areas.map(function (a) {
         return (s.areas.length > 1 ? "<h3>" + esc(a.name) + "</h3>" : "") + '<ul class="as-l">' + a.standards.map(function (st) {
           return row(st.title, one("sx|" + st.code, st.title));
         }).join("") + "</ul>";
       }).join(""));
+      var sj = document.querySelector("[data-subj]"); if (sj) sj.onchange = function () { location.hash = "#/assign/concept/" + sj.value; };
+      return r0;
     }
     if (tab === "practice") {
       var g = Number(sub) || 1;
@@ -3299,6 +3308,7 @@
 
   /* ───────── 라우터 ───────── */
   function route() {
+    if (!/^#\/assign/.test(location.hash)) document.body.classList.remove("asg-mode");
     var raw = location.hash.replace(/^#\/?/, ""), ai = raw.indexOf("#"), anchor = ai >= 0 ? decodeURIComponent(raw.slice(ai + 1)) : "";   /* v186: 주소 끝의 #c-C1-11a(화면 안의 자리)를 떼어 낸다 — 그대로 두면 소단원 이름에 섞여 '없는 소단원'이 됐다 */
     if (ai >= 0) raw = raw.slice(0, ai);
     var qi = raw.indexOf("?"), q = qi >= 0 ? raw.slice(qi + 1) : "";
