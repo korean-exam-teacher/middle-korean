@@ -491,7 +491,7 @@
     var card = function (href, t) { return '<a class="subj" href="' + href + '"><span class="in"><h3>' + t + "</h3></span></a>"; };
     h(shell("practice", '<main class="wrap">' + spHead("문제") + '<div class="grid g4">' + card("#/basic/today", "오늘의 5문항") + card("#/wrong", "오답 노트" + n(wrongKeys().length)) + card("#/set", "담은 문항" + n(BK.length)) + card("#/fav", "즐겨찾기" + n(fv)) + "</div>" +
       '<h2 class="cu-h2">학력평가</h2><div class="grid g4">' + [1, 2, 3].map(function (g) { return card("#/hp/" + g, "고" + g); }).join("") + "</div>" +
-      '<h2 class="cu-h2">주제별</h2><div class="grid g4">' + K.SUBJECTS.filter(function (x) { return x.count; }).map(function (x) { return card("#/practice/" + x.id, (isMiddle(x) ? "중학교 " : "") + esc(x.name)); }).join("") + "</div></main>"));
+      '<h2 class="cu-h2">과목별</h2><div class="grid g4">' + K.SUBJECTS.filter(function (x) { return x.count; }).map(function (x) { return card("#/practice/" + x.id, (isMiddle(x) ? "중학교 " : "") + esc(x.name)); }).join("") + "</div></main>"));
   }
 
   /* ───────── v186: 과제에 담기 — 여러 공간의 자료를 골라 한 과제로(선생님) ─────────
