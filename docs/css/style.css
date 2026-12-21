@@ -767,3 +767,13 @@ details.kq.hp-exam > summary .st { display: none; }
 .mas-st .mas-det td { white-space: normal; background: #FBFBF9; }
 .mas-ct td, .mas-st td { white-space: normal; }
 @media print { .mas-tabs, .asg-bar, [data-masasg] { display: none !important; } }
+/* v203: 2025~ 학력평가 ↔ 성취기준 연결 */
+.hp22-note { font-size: 13.5px; color: var(--ink-3); margin: 0 0 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.hp22-src { flex-basis: 100%; font-size: 13px; line-height: 1.6; padding: 8px 10px; background: var(--paper-2); border: 1px solid var(--rule); }
+.hp22-why { list-style: none; margin: 0; padding: 4px 16px 10px; font-size: 12.5px; color: var(--ink-3); line-height: 1.6; }
+.hp22-g { margin-bottom: 10px; } .hp22-g > .kq { margin-bottom: 0; } .hp22-g > details[open] + .hp22-why { display: none; }
+.hp22-g > .hp22-why { border: 1px solid var(--rule); border-top: 0; padding-top: 6px; }
+.hp22-b { display: inline-block; font-size: 11.5px; padding: 0 6px; border-radius: 3px; font-weight: 700; }
+.hp22-b.ok { background: #e3f1e6; color: #1d6b34; } .hp22-b.chk { background: #fff1d6; color: #8a5a00; }
+.hp22-more { margin: 2px 0 8px; }
+@media print { .hp22-why, .hp22-note, .hp22-more { display: none !important; } }

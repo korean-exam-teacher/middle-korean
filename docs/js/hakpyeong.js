@@ -8,7 +8,7 @@
  */
 (function () {
   var BASE = "data/hakpyeong/", VER = window.HP_VER || "164";
-  var loading = null, expLoading = null, D = null, EX = {}, TEXT = {}, tLoading = {}, tWait = {}, byP = null;
+  var loading = null, expLoading = null, D = null, S22 = null, EX = {}, TEXT = {}, tLoading = {}, tWait = {}, byP = null;
   function script(src) {
     return new Promise(function (res, rej) {
       var s = document.createElement("script"); s.src = src; s.onload = res;
@@ -20,6 +20,8 @@
     if (!loading) loading = script(BASE + "index.js?v=" + VER).then(function () {
       D = window.HP_DATA; delete window.HP_DATA;
       D.exams.forEach(function (e) { EX[e.id] = e; });
+      /* v203: 2025~2026 고1·고2 학력평가 ↔ 2022 개정 성취기준 연결표 — 못 받아도 예전 연결은 그대로 */
+      return script(BASE + "std22.js?v=203").then(function () { S22 = window.HP_STD22; delete window.HP_STD22; }).catch(function () { S22 = null; });
     });
     return loading;
   }
@@ -77,6 +79,10 @@
     exam: function (id) { return EX[id] || null; },
     /* 성취기준 하나의 학력평가 문항: 단계(advanced·extension)별 키 */
     forStd: function (code, level) { var m = D && D.map[code]; return m ? (m[level] || []) : []; },
+    /* v203: 2022 개정 연결(2025~ 고1·고2) — level: advanced·extension */
+    forStd22: function (code, level) { var m = S22 && S22.map[code]; return m ? (m[level === "extension" ? "e" : "a"] || []) : []; },
+    ev22: function (key) { var x = S22 && S22.ev[key]; return x ? { sure: !!x[0], why: x[1], codes: x[2] } : null; },
+    src22: function () { return S22 ? S22.src : ""; },
     count: function (code) { var m = D && D.map[code]; return m ? m.advanced.length + m.extension.length : 0; },
     name: examName,
     /* v130(지문 즐겨찾기): 그 지문이 있는가 · 그 지문에 딸린 문항 키(번호순) */
