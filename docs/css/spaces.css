@@ -186,3 +186,24 @@ details.more > p { margin: 10px 2px 0; line-height: 1.75; word-break: keep-all; 
 .mas-std .lb { display: inline-block; margin-right: 8px; font-weight: 700; color: var(--brand); white-space: nowrap; }
 .mas-how { margin: -4px 0 14px; }
 .mas-card .cu-no { white-space: normal; }
+
+/* v200: 과제 만들기 전용 화면 — 사이트 머리·바닥글·떠 있는 단추를 숨기고 선생님 화면처럼 */
+body.asg-mode .ink-bar, body.asg-mode .kma-pill, body.asg-mode #live-panel, body.asg-mode .live-menu { display: none !important; }
+.asg-top { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--paper, #fff) 94%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.asg-in { max-width: 1168px; margin: 0 auto; padding: 0 24px; min-height: 58px; display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; }
+.asg-back { color: var(--text-sub); font-size: 14.5px; text-decoration: none; white-space: nowrap; }
+.asg-back:hover { color: var(--text); }
+.asg-ttl { font-size: 17px; white-space: nowrap; }
+.asg-tabs { display: flex; gap: 2px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.asg-tabs a { position: relative; padding: 18px 12px 17px; font-size: 15px; color: var(--text-sub); text-decoration: none; white-space: nowrap; }
+.asg-tabs a:hover { color: var(--text); }
+.asg-tabs a.on { color: var(--text); font-weight: 700; }
+.asg-tabs a.on::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px; background: var(--brand); }
+.asg-oth { font-size: 13.5px; color: var(--text-sub); white-space: nowrap; }
+.asg-main { max-width: 1168px !important; margin: 0 auto !important; padding: 22px 24px 90px !important; }
+@media (max-width: 640px) { .asg-main { padding: 14px 14px 90px !important; } }
+.asg-hint { margin: 0 0 14px; color: var(--text-sub); font-size: 14px; }
+.as-subj { display: inline-flex; align-items: center; gap: 8px; font-size: 14.5px; color: var(--text-sub); margin: 8px 0; }
+.as-subj select { font: inherit; font-size: 15px; color: var(--text); padding: 7px 30px 7px 12px; min-height: 38px; border: 1px solid var(--line-strong); border-radius: 10px; background-color: var(--surface, #fff); }
+body.asg-mode #trBox { top: 76px; }
+@media (max-width: 640px) { .asg-in { padding: 6px 14px; } .asg-tabs a { padding: 10px 10px; } .asg-oth { display: none; } }
