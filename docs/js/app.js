@@ -818,6 +818,12 @@
       '<div class="kq-list hp" data-level="' + l.key + '"><div class="kq-empty">학력평가 문항을 불러오는 중…</div></div>';
   }
 
+  /* v203: 2025~ 고1·고2 학력평가 — 2022 개정 성취기준에 연결한 문항(심화 2점 · 발전 3점) */
+  function hp22List(l) {
+    if (l.key === "basic") return "";
+    return '<h3 class="hp-h hp22-h">' + (l.key === "advanced" ? "학력평가로 심화하기" : "학력평가로 발전하기") + ' <small class="muted">2025~2026 고1·고2 · 이 성취기준에 연결</small></h3>' +
+      '<div class="kq-list hp hp22" data-level="' + l.key + '"><div class="kq-empty">학력평가 문항을 불러오는 중…</div></div>';
+  }
   /* 고등학교: 기출 + 탐구 과제 */
   function renderHigh(lv, code, l) {
     var out = "";
@@ -832,7 +838,7 @@
       }).join("");
     }
     out += '<h3 style="font-size:18px;margin:18px 0 10px">' + (l.key === "basic" ? "기출로 확인하기" : l.key === "advanced" ? "기출로 적용하기" : "도전 기출") + ' <small class="muted" style="font-weight:400;font-size:14px">평가원 수능·모의평가</small></h3>' +
-      '<div class="kq-list" data-level="' + l.key + '"><div class="kq-empty">기출 문항을 불러오는 중…</div></div>' + hpList(l, "전국연합학력평가");
+      '<div class="kq-list" data-level="' + l.key + '"><div class="kq-empty">기출 문항을 불러오는 중…</div></div>' + hp22List(l) + hpList(l, "전국연합학력평가");
     return out;
   }
   function kqSummary(it) {
@@ -941,12 +947,20 @@
   }
   function fillHp(code) {
     var lists = $app.querySelectorAll(".kq-list.hp"); if (!lists.length || !window.HP) return;
+    var seen22 = {};
+    function keysOf(box) {
+      if (box.classList.contains("hp22")) return HP.forStd22(code, box.dataset.level);
+      /* 예전 연결(2022~2026 섞음)에서 새 연결에 이미 나온 문항은 뺀다 */
+      return HP.forStd(code, box.dataset.level).filter(function (k) { return !seen22[k]; });
+    }
     HP.load().then(function () {
-      var all = []; lists.forEach(function (box) { all = all.concat(HP.forStd(code, box.dataset.level)); });
+      var all = [];
+      lists.forEach(function (box) { if (box.classList.contains("hp22")) HP.forStd22(code, box.dataset.level).forEach(function (k) { seen22[k] = 1; }); });
+      lists.forEach(function (box) { all = all.concat(keysOf(box)); });
       return HP.loadFor(all);
     }).then(function () {
       lists.forEach(function (box) {
-        var keys = HP.forStd(code, box.dataset.level);
+        var keys = keysOf(box), is22 = box.classList.contains("hp22");
         if (!keys.length) { box.previousElementSibling.hidden = true; box.hidden = true; return; }
         /* 같은 지문의 문항은 한 묶음으로(지문은 한 번만) */
         var groups = [], byP = {};
@@ -955,10 +969,30 @@
           if (pk && byP[pk]) { byP[pk].keys.push(k); return; }
           var g = { p: pk, keys: [k] }; groups.push(g); if (pk) byP[pk] = g;
         });
-        box.innerHTML = groups.map(function (g) { return g.p ? hpGroupSummary(g.p, g.keys) : kqSummary(HP.item(g.keys[0])); }).join("");
+        var SHOW = 6, html = groups.map(function (g, gi) {
+          var h = g.p ? hpGroupSummary(g.p, g.keys) : kqSummary(HP.item(g.keys[0]));
+          if (!is22) return h;
+          return '<div class="hp22-g"' + (gi >= SHOW ? " data-more hidden" : "") + ">" + h + hp22Why(g.keys) + "</div>";
+        }).join("");
+        if (is22) {
+          var sure = keys.filter(function (k) { var x = HP.ev22(k); return x && x.sure; }).length;
+          html = '<div class="hp22-note">' + keys.length + "문항 · 확실 " + sure + " · 검토 " + (keys.length - sure) + ' <button type="button" class="btn sm line" data-hp22src>연결 근거</button><div class="hp22-src" hidden>' + esc(HP.src22()) + "</div></div>" + html +
+            (groups.length > SHOW ? '<button type="button" class="btn sm line hp22-more" data-hp22more>' + (groups.length - SHOW) + "묶음 더 보기</button>" : "");
+        }
+        box.innerHTML = html;
+        var mb = box.querySelector("[data-hp22more]"); if (mb) mb.addEventListener("click", function () { box.querySelectorAll("[data-more]").forEach(function (d) { d.hidden = false; }); mb.remove(); });
+        var sb = box.querySelector("[data-hp22src]"); if (sb) sb.addEventListener("click", function () { var d = box.querySelector(".hp22-src"); d.hidden = !d.hidden; });
         box.querySelectorAll(".kq").forEach(function (d) { d.addEventListener("toggle", function () { if (d.open) openKq(d); }); });
       });
     }).catch(function (e) { lists.forEach(function (b) { b.innerHTML = '<div class="kq-empty">학력평가 자료를 불러오지 못했습니다: ' + esc(e.message) + "</div>"; }); });
+  }
+  /* v203: 묶음 머리 아래 연결 근거(교육청 출제 의도 → 성취기준) */
+  function hp22Why(keys) {
+    var parts = keys.map(function (k) {
+      var it = HP.item(k), x = HP.ev22(k); if (!x) return "";
+      return '<li><b>' + it.no + "번</b> " + (x.sure ? '<span class="hp22-b ok">확실</span>' : '<span class="hp22-b chk">검토</span>') + " 출제 의도 ‘" + esc(it.intent || "") + "’ → " + esc(x.why) + ' <span class="muted">' + esc(x.codes.join(" ")) + "</span></li>";
+    }).join("");
+    return parts ? '<ul class="hp22-why">' + parts + "</ul>" : "";
   }
   function hpGroupSummary(pkey, keys) {
     var it0 = HP.item(keys[0]), ex = it0.exam.replace("학력평가", "학평") + (it0.area === "화법과 작문" ? "(화작)" : it0.area === "언어와 매체" ? "(언매)" : "");
