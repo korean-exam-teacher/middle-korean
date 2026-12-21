@@ -207,3 +207,20 @@ body.asg-mode .ink-bar, body.asg-mode .kma-pill, body.asg-mode #live-panel, body
 .as-subj select { font: inherit; font-size: 15px; color: var(--text); padding: 7px 30px 7px 12px; min-height: 38px; border: 1px solid var(--line-strong); border-radius: 10px; background-color: var(--surface, #fff); }
 body.asg-mode #trBox { top: 76px; }
 @media (max-width: 640px) { .asg-in { padding: 6px 14px; } .asg-tabs a { padding: 10px 10px; } .asg-oth { display: none; } }
+
+/* v205: 교과서로 배우기(제재·학습활동) */
+details.tbw { margin: 18px 0 0; border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 12px 16px; }
+details.tbw > summary { cursor: pointer; font-weight: 700; }
+.tbw-u { border-top: 1px dashed var(--line); padding: 12px 0 4px; }
+.tbw-u:first-of-type { border-top: 0; }
+.tbw-u > summary { cursor: pointer; }
+.tbw-u > summary::marker { color: var(--text-faint, #999); }
+.tbw-h { font-size: 15px; word-break: keep-all; }
+.tbw-goal { margin: 6px 0 0; color: var(--text-sub); word-break: keep-all; }
+.tbw-sec { margin-top: 8px; }
+.tbw-sec > .lb { display: inline-block; font-size: 12px; font-weight: 700; color: var(--brand); margin-bottom: 2px; }
+.tbw-sec ul, .tbw-sec ol { margin: 2px 0 0 20px; padding: 0; line-height: 1.7; word-break: keep-all; }
+.tbw-g { display: inline-block; font-size: 12px; padding: 0 7px; border-radius: 999px; background: var(--bg-soft, #f2f2f2); color: var(--text-sub); }
+.tbw-w { font-size: 13.5px; font-weight: 700; margin: 6px 0 0; }
+ul.tbw-acts { list-style: none; margin-left: 4px !important; }
+.tbw-n { display: inline-block; min-width: 2.2em; margin-right: 4px; color: var(--text-faint, #888); font-size: 13px; }

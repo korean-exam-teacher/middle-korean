@@ -720,7 +720,7 @@
       '<div class="panseo board"><div class="lb">오늘의 판서</div><h2>' + esc(st.title) + "</h2>" +
       ((st.concepts || []).length ? "<dl>" + st.concepts.map(function (c) { return "<dt>" + esc(c.term) + "</dt><dd>" + rich(c.desc) + srcMark(st, c.src) + "</dd>"; }).join("") + "</dl>" : "") + "</div>" +
       ((st.explain || []).length ? '<details class="more"><summary>자세히 읽기</summary><div class="prose">' + st.explain.map(function (p) { return "<p>" + rich(p) + "</p>"; }).join("") + "</div></details>" : "") +
-      sourcesHtml(st) + '<div id="basic-help" class="no-print"></div>' +
+      sourcesHtml(st) + '<div id="tb-works"></div><div id="basic-help" class="no-print"></div>' +
       '<div class="done-row"><span></span><button class="btn dark" data-tab="basic">기본 단계로 →</button></div></section>';
 
     LV.forEach(function (l, li) {
@@ -740,6 +740,7 @@
     h(shell(s.school, html));
     bindLearn(r, tab);
     fillResources(code);
+    fillTbWorks(code);
     /* v179: 이 성취기준과 이어진 공통국어 따라잡기 단원이 있으면 '기초가 부족하면' 안내 */
     if (/공국/.test(code)) loadBasic().then(function () {
       var box = document.getElementById("basic-help"), us = (window.BASIC.units || []).filter(function (u) { return (u.stds || []).indexOf(code) >= 0; });
@@ -748,6 +749,44 @@
     }).catch(function () {});
   }
 
+  /* v205: 교과서 제재·학습활동(data/tbworks.js, window.TBWORKS) — 개념 칸 아래 '교과서로 배우기'.
+     교과서에 실린 제재(제목·지은이·갈래·쪽)와 학습활동 물음(짧게)만 싣는다. 본문은 싣지 않는다(저작권). 자료가 없으면 아무것도 보이지 않는다. */
+  var tbwP = null;
+  function loadTbWorks() {
+    if (!tbwP) tbwP = new Promise(function (res) { if (window.TBWORKS) return res(); var x = document.createElement("script"); x.src = "data/tbworks.js?v=205"; x.onload = res; x.onerror = res; document.body.appendChild(x); });
+    return tbwP;
+  }
+  function fillTbWorks(code) {
+    loadTbWorks().then(function () {
+      var box = document.getElementById("tb-works"), W = window.TBWORKS || {}, rows = [];
+      if (!box) return;
+      (window.TEXTBOOKS || []).forEach(function (b) {
+        b.units.forEach(function (u) { var w = W[b.id + "|" + u.u]; if (w && u.std.indexOf(code) >= 0 && ((w.works || []).length || (w.acts || []).length)) rows.push({ b: b, u: u, w: w }); });
+      });
+      if (!rows.length) return;
+      var t = T();
+      box.innerHTML = '<details class="tbw" open><summary>교과서로 배우기 <span class="muted small">' + rows.length + "개 단원</span></summary>" +
+        '<p class="muted small">이 성취기준을 다루는 교과서 단원의 제재와 학습활동입니다. 학습활동은 교과서 물음을 짧게 줄인 요지이고, 본문은 각자의 교과서에서 읽어 주세요.</p>' +
+        rows.map(function (r, ri) {
+          var w = r.w;
+          return '<details class="tbw-u"' + (ri === 0 || rows.length < 3 ? " open" : "") + '><summary class="tbw-h"><b>' + esc(r.b.pub) + " 「" + esc(r.b.name) + "」</b> " + esc(r.u.u) + " " + esc(r.u.t) + (r.u.p ? ' <span class="muted">p.' + r.u.p + "</span>" : "") + ' <span class="muted small">제재 ' + (w.works || []).length + "</span></summary>" +
+            (w.goal ? '<div class="tbw-goal small"><span class="lb">학습 목표</span> ' + esc(w.goal) + "</div>" : "") +
+            ((w.works || []).length ? '<div class="tbw-sec"><span class="lb">제재</span><ul>' + w.works.map(function (x) {
+              return "<li>「" + esc(x.t) + "」" + (x.a ? " " + esc(x.a) : "") + (x.g ? ' <span class="tbw-g">' + esc(x.g) + "</span>" : "") + (x.p ? ' <span class="muted small">p.' + x.p + "</span>" : "") + "</li>"; }).join("") + "</ul></div>" : "") +
+            ((w.acts || []).length ? '<div class="tbw-sec"><span class="lb">학습활동 <span class="muted">(요지)</span></span>' + tbwActs(w.acts) + "</div>" : "") +
+            (t && w.src ? '<div class="muted small">근거: ' + esc(w.src) + "</div>" : "") + "</details>";
+        }).join("") + "</details>";
+    });
+  }
+  /* 학습활동: 작품별 묶음(w)이 있으면 작품 이름 아래로, '이해 1'처럼 번호가 숫자가 아니면 번호를 그대로 앞에 */
+  function tbwActs(acts) {
+    var groups = [];
+    acts.forEach(function (x) { var g = groups[groups.length - 1]; if (!g || g.w !== (x.w || "")) groups.push(g = { w: x.w || "", a: [] }); g.a.push(x); });
+    return groups.map(function (g) {
+      return (g.w ? '<div class="tbw-w">「' + esc(g.w) + "」</div>" : "") + '<ul class="tbw-acts">' + g.a.map(function (x) {
+        return '<li><span class="tbw-n">' + esc(String(x.n)) + "</span>" + esc(x.q) + "</li>"; }).join("") + "</ul>";
+    }).join("");
+  }
   /* 교과서 단원(data/textbooks.js) */
   function tbHtml(code) {
     var out = [];
