@@ -734,6 +734,8 @@
     });
 
     if (t && st.teacherNote) html += '<div class="tnote"><h4>지도 유의점</h4>' + rich(st.teacherNote) + "</div>";
+    /* v210: 고등 주제 → 2단계 '문항 모음'의 같은 주제 */
+    if (!mid) html += '<p class="no-print"><a class="btn line" href="/seonsul-korean/#/b/' + encodeURIComponent(code.replace(/[\[\]]/g, "")) + '">이 주제 서·논술형 문항 써 보기 →</a></p>';
     html += '<section id="res-box" class="no-print"></section>';
     html += '<nav class="pager">' + (prev ? '<a class="btn line" href="' + link(prev.std.code) + '"><span><small>이전</small>← ' + esc(prev.std.title) + "</span></a>" : "<span></span>") +
       (next ? '<a class="btn line" href="' + link(next.std.code) + '"><span><small>다음</small>' + esc(next.std.title) + " →</span></a>" : "<span></span>") + "</nav></main>";
