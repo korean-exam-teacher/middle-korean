@@ -148,7 +148,7 @@
     /* v186: 네 공간(개념·문제·기초학력·최소 성취수준). 성취기준·활동·자료실은 선생님의 '교사 자료'에만 */
     active = { middle: "concept", high: "concept", common: "concept", elective: "concept", fav: "practice", set: "practice", standards: "teacher", share: "teacher" }[active] || active;
     var nav = [["concept", "#/concept", "개념"], ["practice", "#/practice", "문제"], ["basic", "#/basic", "기초학력"]];
-    if (asgCan()) nav.push(["assign", "/suneung-korean/teacher.html#asg", '과제<span class="kfav-n tr-n">' + (tray().length || "") + "</span>"]);   /* v193: 과제는 첫 화면 '과제' 한 곳에서 — 자료를 고르면 이 사이트의 고르는 화면(#/assign/…)으로 온다 */
+    if (asgCan()) nav.push(["assign", "/suneung-korean/teacher.html#asg", '과제<span class="kfav-n tr-n" title="담아 두고 아직 내지 않은 자료">' + trN() + "</span>"]);   /* v193: 과제는 첫 화면 '과제' 한 곳에서 — 자료를 고르면 이 사이트의 고르는 화면(#/assign/…)으로 온다 */
     nav.push(T() ? ["teacher", "#/teacher", "교사 자료"] : ["my", "#/my", "내 학습"]);
     return '<header class="gnb"><div class="inner">' +
       (V89 ? '<div class="logo"><span class="crumb"><a class="logo-old" href="/suneung-korean/">국어의 모든 것</a><i aria-hidden="true">›</i><a class="logo-old here" lang="okm" href="#/" aria-current="page" title="개념 학습 · 뿌리 깊은 나무는">불휘 기픈 남ᄀᆞᆫ</a></span></div>' :
@@ -505,6 +505,7 @@
     if (!TR || TRU !== trKey()) { TRU = trKey(); try { TR = JSON.parse(localStorage.getItem(TRU) || "[]"); } catch (e) { TR = []; } if (!Array.isArray(TR)) TR = []; TR = TR.filter(function (x) { return x && x.i && x.t; }); }
     return TR;
   }
+  function trN() { var n = tray().length; return n ? "담음 " + n : ""; }   /* v211: 낸 과제 수로 읽히지 않게 */
   function trAt(id) { var L = tray(); for (var i = 0; i < L.length; i++) if (L[i].i === id) return i; return -1; }
   function trLab(l, on) { return !on ? l : l === "＋ 과제에 담기" ? "✓ 담음" : "✓ " + l.replace(/^＋ /, ""); }
   function trBtn(id, title, label) {
@@ -515,7 +516,7 @@
   function trSave() { try { localStorage.setItem(TRU, JSON.stringify(TR)); } catch (e) {} trPaint(); }
   function trPaint() {
     document.querySelectorAll("[data-tr]").forEach(function (b) { var on = trAt(b.dataset.tr) >= 0, l = b.dataset.tl; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.textContent = trLab(l, on); });
-    document.querySelectorAll(".tr-n").forEach(function (n) { n.textContent = tray().length || ""; });
+    document.querySelectorAll(".tr-n").forEach(function (n) { n.textContent = trN(); });
     if (document.getElementById("trBox")) trBox();
   }
   /* v188: 단원째 담기 — u1 소단원 · ub 대단원 전체 · cx 따라잡기 단원 · sx 주제 · arx 영역 전체. 끝 글자: a 개념과 문제, q 문제만, c 개념만.
